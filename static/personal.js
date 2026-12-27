@@ -78,6 +78,14 @@
   }
 
   async function collection() {
+    const header = document.querySelector('.md-header__inner');
+    if (header && !header.querySelector('.ks-home')) {
+      const home = add(header, 'a', 'Home', {
+        href: '/', className: 'ks-home', title: 'Back to My Keepsakes'
+      });
+      home.setAttribute('aria-label', 'Home — My Keepsakes');
+      header.querySelector('.md-header__title')?.after(home);
+    }
     const [, , port, ...parts] = location.pathname.split('/');
     const key = {port: Number(port), path: decodeURIComponent(parts.join('/'))};
     const title = (document.querySelector('h1')?.innerText.trim() || document.title).slice(0, 300);
