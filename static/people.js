@@ -150,12 +150,13 @@
     control(tools,'Delete person',()=>form('Delete this profile?',
       'Remove '+person.name+' and all their links and context notes? Archives, albums and Saved pages will stay intact.',
       'Delete profile',null,async ()=>{await api('delete',key);location.hash = '';}));
-    for (const item of person.links) {
+    if (!count) return;
+    function entry(item) {
       const card = add(grid,'section');
       const link = add(card,item.url?'a':'div','',item.url?{href:item.url}:{});
       if (item.thumb) add(link,'img','',{src:item.thumb,alt:'',loading:'lazy'});
       add(link,'small',item.collection + ' · ' + item.role);
-      add(link,'h2',item.title);
+      add(link,'h3',item.title);
       if (item.date) add(link,'small',item.date.slice(0,10)+' · '+item.basis);
       if (!item.url) add(link,'p','Source page unavailable');
       if (item.note) add(card,'p',item.note);
@@ -165,6 +166,43 @@
       control(row,'Unlink',()=>form('Unlink this page?',item.title+' and its source will remain. The link note will be removed.',
         'Remove link',null,()=>change('unlink',{link:item.id})));
     }
+
+    const bar = add(tools,'div','',{className:'person-history'});
+    add(bar,'h2','Personal timeline');
+    const year = add(add(bar,'label','Year',{className:'ks-person-field'}),'select');
+    year.add(new Option('All years',''));
+    const yearOf = item => item.date.slice(0,4) || 'Undated';
+    const years = [...new Set(person.links.map(yearOf))].sort();
+    years.forEach(value => year.add(new Option(value,value)));
+    year.disabled = years.length === 1;
+    const order = add(add(bar,'label','Order',{className:'ks-person-field'}),'select');
+    order.add(new Option('Oldest first','asc'));
+    order.add(new Option('Newest first','desc'));
+    order.disabled = person.links.filter(item=>item.date).length < 2;
+    const summary = add(bar,'small');
+    summary.setAttribute('role','status');
+    const month = new Intl.DateTimeFormat('en',{month:'long',year:'numeric',timeZone:'UTC'});
+    function draw() {
+      grid.replaceChildren();
+      const items = person.links.filter(item => !year.value || yearOf(item) === year.value);
+      items.sort((a,b) => {
+        if (!a.date || !b.date) return Boolean(b.date) - Boolean(a.date);
+        return (order.value === 'asc' ? 1 : -1) * a.date.localeCompare(b.date);
+      });
+      summary.textContent = items.length + ' of ' + count + ' shown';
+      let previous;
+      for (const item of items) {
+        const key = item.date.slice(0,7);
+        if (key !== previous) {
+          const title = key ? month.format(new Date(key+'-01T00:00:00Z')) : 'Undated';
+          add(grid,'h2',title,{className:'person-month'});
+          previous = key;
+        }
+        entry(item);
+      }
+    }
+    year.onchange = order.onchange = draw;
+    draw();
   }
 
   async function render() {

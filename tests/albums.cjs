@@ -34,7 +34,7 @@ timeline={{kind="album",source="sample.json"}}
 app.CATALOG.write_text(chr(10).join(catalog))
 cards=app.read_catalog(app.CATALOG)
 for i,card in enumerate(cards,1):
-    timeline.save(root,card,[dict(date=f"2025-01-0{i}T13:00:00", basis="Camera",
+    timeline.save(root,card,[dict(date=f"202{3+i}-01-0{i}T13:00:00", basis="Camera",
         title=f"Page {i}",path=f"item/{i:012x}/",image="",status="")])
 personal(root,cards,Edit(port=9001,path="item/000000000001/",title="Saved one",action="save",favorite=True))
 async def run():
@@ -99,6 +99,25 @@ async function check(browser,base,width) {
   await page.locator('#people-grid section').nth(1).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
   assert.equal(await page.locator('#people-grid small').first().textContent(),'Collection 1 · Redeemer');
+  const months = page.locator('.person-month');
+  assert.deepEqual(await months.allTextContents(),['January 2024','January 2025']);
+  await page.getByRole('combobox',{name:'Order',exact:true}).selectOption('desc');
+  assert.deepEqual(await months.allTextContents(),['January 2025','January 2024']);
+  await page.getByRole('combobox',{name:'Year',exact:true}).selectOption('2024');
+  assert.equal(await page.locator('#people-grid section').count(),1);
+  await page.getByRole('combobox',{name:'Year',exact:true}).selectOption('');
+  await page.getByRole('combobox',{name:'Order',exact:true}).selectOption('asc');
+  await page.route('**/people',async route=>{
+    if (route.request().method() !== 'POST') return route.continue();
+    const response=await route.fetch();
+    const json=await response.json();
+    Object.assign(json.links.find(item=>item.role==='Pictured'),{date:'',basis:'Undated'});
+    await route.fulfill({response,json});
+  });
+  await page.reload();
+  await page.getByRole('heading',{name:'Undated'}).waitFor();
+  await page.unroute('**/people');
+  assert.deepEqual(await months.allTextContents(),['January 2024','Undated']);
   await page.getByText('On the left',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Edit link'}).first().click();
   await dialog.locator('select').selectOption('Issuer');
