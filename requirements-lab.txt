@@ -1,0 +1,4 @@
+-r requirements-cloud.txt
+Authlib==1.10.0
+beautifulsoup4==4.15.0
+PyOTP==2.12.5

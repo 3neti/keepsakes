@@ -23,7 +23,7 @@ COOKIE = "keepsakes_rehearsal"
 OWNER = "owner@example.org"
 
 
-def fixture(root, key):
+def fixture(root, public_key):
     site = root / "album/site"
     (site / "search").mkdir(parents=True)
     (root / "data").mkdir()
@@ -43,7 +43,7 @@ port=9101
 index="album/paths.json"
 search="album/site/search/search_index.json"
 """)
-    (root / "issuer.pem").write_bytes(key.public_key().public_bytes(
+    (root / "issuer.pem").write_bytes(public_key.public_bytes(
         serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
     os.environ.update(KEEPSAKES_MODE="cloud", APP_URL=INTERNAL, APP_NAME="Keepsakes rehearsal",
                       KEEPSAKES_DATA_DIR=str(root / "data"), KEEPSAKES_CATALOG=str(root / "library.toml"),
@@ -55,7 +55,7 @@ def create_gateway(root):
     if "app" in sys.modules:
         raise RuntimeError("Run in an isolated process")
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    fixture(root, key)
+    fixture(root, key.public_key())
     from app import app as library
 
     gateway = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)

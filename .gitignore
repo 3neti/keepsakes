@@ -35,3 +35,6 @@
 !/static/session.js
 !/tests/rehearsal.py
 !/tests/test_session.py
+!/tests/identity_lab.py
+!/tests/oidc_flow.py
+!/requirements-lab.txt

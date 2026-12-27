@@ -209,3 +209,26 @@ This test-only gateway is excluded from the image. It simulates identity
 selection and signs short-lived tokens using a disposable key. Anyone who
 can reach it can select the owner. Keep it on loopback with synthetic data
 only. It does not test a real provider callback, MFA, HTTPS or provider logout.
+
+## HTTPS identity integration test
+
+Run this optional test from the checkout with Docker running and loopback
+ports 19443 and 19444 free. It pulls the official Keycloak image if missing.
+
+```sh
+.venv/bin/python -m pip install -r requirements-lab.txt
+PYTHONPATH=. .venv/bin/python tests/oidc_flow.py
+```
+
+The test starts a disposable Keycloak realm in Docker and a Python gateway
+on the host. The HTTPS client trusts temporary certificates for this process
+only. Each run generates temporary passwords and TOTP secrets. Both synthetic
+accounts complete MFA. Only the verified owner email can open the notebook.
+The test checks a wrong code, PKCE, callback reuse, session revocation and
+silent sign-in before and after provider logout. The container and temporary
+files are removed on normal exit.
+
+This is an automated protocol test. The driver handles both factors for
+fictional accounts. It does not test browser cookie enforcement, a physical
+authenticator, production identity enrollment or a hosted reverse proxy.
+Keep the test gateway and Keycloak development realm out of deployments.
