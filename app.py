@@ -41,11 +41,14 @@ async def private(request: Request, call_next):
     if (request.headers.get("host") != settings.origin.split("://")[1]
             or (not navigation and request.headers.get("sec-fetch-site", "none") not in {"same-origin", "none"})):
         return PlainTextResponse("Access denied", status_code=403)
-    if settings.cloud and not settings.authorized(request.headers.get("authorization", "")):
+    if settings.builtin:
+        response = await settings.login.handle(request, call_next, settings.origin)
+    elif settings.cloud and not settings.authorized(request.headers.get("authorization", "")):
         return PlainTextResponse("Authentication required", status_code=401,
                                  headers={"Cache-Control": "no-store"})
-    response = await call_next(request)
-    if not request.url.path.startswith("/view/"):
+    else:
+        response = await call_next(request)
+    if not request.url.path.startswith("/view/") and not (settings.builtin and request.url.path == "/auth/login"):
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
             "base-uri 'none'; form-action 'none'"

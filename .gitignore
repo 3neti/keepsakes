@@ -45,3 +45,7 @@
 !/Start-Herd-Library.command
 !/desktop.py
 !/tests/test_desktop.py
+
+!/builtin_auth.py
+!/tests/test_builtin.py
+!/Setup-Login.command

@@ -98,16 +98,17 @@ def main():
     ports = [PORT] + [c["port"] for c in read_catalog(CATALOG, counts=False)]
     children = {}
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
-    for application in ("Herd", "Docker"):
+    builtin = (ROOT / "identity" / "use-builtin").exists()
+    for application in (("Herd",) if builtin else ("Herd", "Docker")):
         subprocess.run(["/usr/bin/open", "-gj", "-a", application], check=False)
     previous = None
     try:
         while True:
             start_missing(children, "library", ports, ["launch.py", "--no-browser"])
             try:
-                ready = identity_ready()
+                ready = builtin or identity_ready()
                 if ready:
-                    start_missing(children, "gateway", [GATEWAY_PORT], ["herd_view.py"])
+                    start_missing(children, "gateway", [GATEWAY_PORT], ["herd_view.py"] + (["--builtin"] if builtin else []))
                 state = "Identity ready" if ready else "Waiting for identity"
             except (OSError, ValueError, subprocess.SubprocessError, httpx.HTTPError) as error:
                 state = "Waiting for identity or Docker: " + type(error).__name__

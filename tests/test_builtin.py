@@ -1,0 +1,75 @@
+"""Use only synthetic credentials and an isolated identity directory."""
+import importlib.util
+import os
+from pathlib import Path
+import secrets
+import subprocess
+import sys
+import tempfile
+import unittest
+
+import httpx
+
+
+@unittest.skipUnless(importlib.util.find_spec("pyotp"), "install requirements-lab.txt")
+class LoginTests(unittest.TestCase):
+    def test_private_library(self):
+        subprocess.run([sys.executable, str(Path(__file__).resolve())], check=True,
+                       env=dict(PATH=os.environ["PATH"], PYTHONPATH=str(Path.cwd())), timeout=45)
+
+
+async def check():
+    import pyotp
+    from builtin_auth import COOKIE, Login, enroll
+    from settings import Settings
+    origin = "https://library.example.org"
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp).resolve()
+        folder = root / "identity/builtin"
+        (root / "library.toml").write_text("collection=[]")
+        email, password = "owner@example.org", secrets.token_urlsafe(24)
+        seed, recovery = pyotp.random_base32(), secrets.token_hex(16)
+        enroll(folder, email, password, seed, 0, [recovery])
+        raw = (folder / "auth.sqlite").read_bytes()
+        assert all(value.encode() not in raw for value in (seed, recovery, password))
+        os.environ.update(KEEPSAKES_MODE="herd", APP_URL=origin, KEEPSAKES_DATA_DIR=str(root),
+                          KEEPSAKES_CATALOG=str(root / "library.toml"), AUTH_PROVIDER="builtin")
+        for invalid in ({"APP_BIND":"0.0.0.0"}, {"KEEPSAKES_MODE":"cloud"}, {"AUTH_ENABLED":"false"}):
+            with unittest.TestCase().assertRaises(ValueError):
+                Settings({**os.environ, **invalid})
+        import app
+        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url=origin) as client:
+            for path in ("/", "/saved", "/auth/check", "/view/8772/", "/static/session.js"):
+                assert (await client.get(path, headers={"Authorization":"Bearer fake"})).status_code == 401
+            assert (await client.get("/", headers={"Accept":"text/html"})).headers["location"] == "/auth/login"
+            form = await client.get("/auth/login")
+            assert 'type="password"' in form.text and "no-store" in form.headers["cache-control"]
+            data = dict(email=email, password=password, code=pyotp.TOTP(seed).now())
+            assert (await client.post("/auth/login", data=data)).status_code == 403
+            client.headers["origin"] = origin
+            async def login(**changes):
+                return await client.post("/auth/login", data={**data, **changes})
+            assert (await login(password="wrong")).status_code == 401
+            assert (await login(email="other@example.org")).status_code == 401
+            assert (await login(code="invalid")).status_code == 401
+            success = await login()
+            assert success.status_code == 303 and success.headers["location"] == "/"
+            assert "HttpOnly" in success.headers["set-cookie"] and "Secure" in success.headers["set-cookie"]
+            token = client.cookies[COOKIE]
+            assert Login(folder).active(token)
+            assert (await client.get("/auth/check")).status_code == 204
+            assert (await client.get("/")).status_code == 200
+            assert (await client.post("/auth/logout")).status_code == 204
+            assert not Login(folder).active(token)
+            assert (await login()).status_code == 401
+            assert (await login(code=recovery)).status_code == 303
+            Login(folder).revoke()
+            assert (await client.get("/auth/check")).status_code == 401
+            for _ in range(5):
+                assert (await login(code=recovery)).status_code == 401
+            assert (await login(code=recovery)).status_code == 429
+
+
+if __name__ == "__main__":
+    import asyncio
+    asyncio.run(check())

@@ -17,6 +17,7 @@ class Settings:
         mode = env.get("KEEPSAKES_MODE", "local")
         if mode not in {"local", "cloud", "herd"}:
             raise ValueError("Invalid KEEPSAKES_MODE")
+        self.builtin = mode == "herd" and env.get("AUTH_PROVIDER") == "builtin"
         self.herd = mode == "herd"
         self.cloud = mode in {"cloud", "herd"}
         if env.get("APP_ENV") == "production" and mode != "cloud":
@@ -40,8 +41,16 @@ class Settings:
         self.origin = env.get("APP_URL", "").rstrip("/")
         if not re.fullmatch(r"https://[a-z0-9][a-z0-9.-]*(:[0-9]{1,5})?", self.origin):
             raise ValueError("Set APP_URL to the public HTTPS origin")
-        if env.get("AUTH_PROVIDER", "oidc") != "oidc" or env.get("AUTH_ENABLED", "true") != "true":
+        if env.get("AUTH_ENABLED", "true") != "true":
             raise ValueError("Cloud authentication cannot be disabled")
+        if self.builtin:
+            if env.get("APP_BIND", self.bind) != "127.0.0.1" or not self.catalog.is_file():
+                raise ValueError("Built-in login requires a local Herd catalog")
+            from builtin_auth import Login
+            self.login = Login(self.data / "identity" / "builtin")
+            return
+        if env.get("AUTH_PROVIDER", "oidc") != "oidc":
+            raise ValueError("Unsupported authentication provider")
         self.emails = {v.strip().casefold() for v in env.get("AUTH_ALLOWED_EMAILS", "").split(",") if v.strip()}
         self.issuer = env.get("OIDC_ISSUER", "")
         self.audience = env.get("OIDC_AUDIENCE", "")

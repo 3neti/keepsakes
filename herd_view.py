@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import ssl
+import sys
 
 import httpx
 import uvicorn
@@ -16,6 +17,15 @@ PORT = 19445
 def main():
     os.umask(0o077)
     root = Path.home() / "InstanceKeepsakes"
+    if "--builtin" in sys.argv or (root / "identity" / "use-builtin").exists():
+        os.environ.update(KEEPSAKES_MODE="herd", APP_ENV="local", APP_NAME="My Keepsakes",
+                          KEEPSAKES_CATALOG=str(root / "library.toml"), KEEPSAKES_DATA_DIR=str(root),
+                          APP_PORT=str(PORT), APP_URL=ORIGIN, AUTH_PROVIDER="builtin")
+        from app import app, settings
+        if not settings.builtin:
+            raise SystemExit("Built-in authentication required")
+        uvicorn.run(app, host="127.0.0.1", port=PORT, proxy_headers=False, access_log=False)
+        return
     key = root / "herd-issuer.pem"
     if not key.is_file():
         raise SystemExit("Missing enrolled issuer public key. No access granted.")

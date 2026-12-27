@@ -321,3 +321,26 @@ expire on restart. The database preserves password and MFA enrollment.
 To suspend supervision, run
 `launchctl bootout "gui/$(id -u)/local.keepsakes.desktop"` before stopping
 the dedicated containers. This does not disable the separate backup job.
+
+## Built-in owner login for Herd
+
+Install requirements-lab.txt in the local virtual environment. Run
+Setup-Login.command in a private Terminal, enroll a separate authenticator
+entry, and store the one-time recovery codes offline. Each recovery code
+replaces one authenticator code and still requires the password. There is
+no web registration or email reset. The email is a local login identifier.
+Keep the original OIDC enrollment until the owner verifies the new login.
+
+The default remains OIDC. After enrollment, create the empty file
+~/InstanceKeepsakes/identity/use-builtin and reload local.keepsakes.desktop
+with launchctl bootout and bootstrap. This selects AUTH_PROVIDER=builtin
+in the Herd process only and skips Docker startup. Remove the marker and
+reload to return to OIDC. Cloud mode continues to require OIDC.
+Use the HTTPS Herd domain. Separate loopback viewers remain accessible
+to local processes without this login.
+
+The private identity/builtin directory contains the SQLite database and
+seed encryption key. Protect both together as credentials. The Saved backup
+does not include them. Sessions last 12 hours. Run
+`.venv/bin/python builtin_auth.py --revoke-all` to revoke all built-in
+sessions. Five failed attempts block sign-in for up to five minutes.
