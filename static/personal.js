@@ -94,6 +94,30 @@
     bar.id = 'ks-tools';
     (document.querySelector('article.md-content__inner') || document.querySelector('main') || document.body).prepend(bar);
     add(bar, 'a', 'My Keepsakes', {href: '/'});
+    const config = document.querySelector('meta[name="ks-presentation"]');
+    const display = config && JSON.parse(config.content);
+    const sections = Object.entries(display?.sections || {});
+    if (sections.length) {
+      const menu = add(bar, 'details', '', {className: 'ks-sections'});
+      add(menu, 'summary', 'Sections');
+      const nav = add(menu, 'nav', '');
+      nav.setAttribute('aria-label', 'Collection sections');
+      for (const [label, slug] of sections) {
+        const url = '/view/' + port + '/' + slug + '/';
+        const section = add(nav, 'a', label, {href: url});
+        if (location.pathname.startsWith(url)) section.setAttribute('aria-current', 'true');
+      }
+      menu.onkeydown = event => {
+        if (event.key === 'Escape') {
+          menu.open = false;
+          menu.querySelector('summary').focus();
+        }
+      };
+      document.addEventListener('click', event => {
+        if (!menu.contains(event.target)) menu.open = false;
+      });
+    }
+    if (display && !display.widgets.includes('saved')) return;
     add(bar, 'a', 'Saved', {href: '/saved'});
     const buttons = add(bar, 'div', '', {className: 'ks-row'});
     function draw(state) {

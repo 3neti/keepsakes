@@ -13,7 +13,7 @@ function measure(img) {
   });
 }
 
-export async function layout(group) {
+export async function layout(group, density) {
   const cards = [...group.children];
   const ratios = await Promise.all(cards.map(card => measure(card.querySelector('img'))));
   for (const label of group.querySelectorAll('.tile span, .tile small')) {
@@ -23,7 +23,7 @@ export async function layout(group) {
   toolbar.className = 'ks-density';
   toolbar.setAttribute('role', 'group');
   toolbar.setAttribute('aria-label', 'Photo layout');
-  let compact = false;
+  let compact = density === 'compact';
   let lastWidth = 0;
 
   function render(width) {
@@ -55,7 +55,7 @@ export async function layout(group) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = mode;
-    button.setAttribute('aria-pressed', String(mode === 'Album'));
+    button.setAttribute('aria-pressed', String(compact === (mode === 'Compact')));
     button.onclick = () => {
       compact = mode === 'Compact';
       for (const option of toolbar.children) {

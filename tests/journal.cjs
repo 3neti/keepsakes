@@ -43,7 +43,9 @@ const fixture = `<meta charset="utf-8"><link rel="stylesheet" href="/static/gall
         return route.fulfill({body:fs.readFileSync(path.join(__dirname,'..',url.pathname)),
           contentType:url.pathname.endsWith('.css')?'text/css':'text/javascript'});
       }
-      return route.fulfill({contentType:'text/html',body:fixture});
+      const config = url.searchParams.get('widget');
+      const meta = config ? `<meta name="ks-presentation" content='${JSON.stringify({layout:"journal", widgets:[config]})}'>` : '';
+      return route.fulfill({contentType:'text/html',body:meta + fixture});
     });
     await page.goto('https://library.example.org/view/9101/redemptions/');
     await page.waitForSelector('[data-ks-journal]');
@@ -66,6 +68,14 @@ const fixture = `<meta charset="utf-8"><link rel="stylesheet" href="/static/gall
     await page.locator('#attempts th button').first().click();
     assert.equal(await rows(),'cdab');
     assert.equal(await page.locator('#b').isVisible(),false);
+    for (const widget of ['amounts','sorting','evidence']) {
+      await page.goto('https://library.example.org/view/9101/redemptions/?widget='+widget);
+      await page.waitForSelector('[data-ks-journal]');
+      assert.equal(await page.locator('.ks-zoom').count(),0);
+      assert.equal(await page.locator('.ks-sort').count()>0,widget==='sorting');
+      assert.equal(await page.locator('.ks-finance').count()>0,widget==='amounts');
+      assert.equal(await page.locator('.ks-evidence').count()>0,widget==='evidence');
+    }
     assert.deepEqual(errors,[]);
     console.log('Journal checks passed');
   } finally { await browser.close(); }

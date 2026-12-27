@@ -6,6 +6,8 @@ import os
 import re
 import sqlite3
 import tomllib
+from functools import partial
+from html import escape
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 
@@ -76,6 +78,32 @@ def viewer_online(port):
         client.close()
 
 
+SHARED = ("lightbox", "saved")
+JOURNAL = ("evidence", "amounts", "sorting")
+LAYOUTS = {"standard": SHARED, "album": SHARED, "journal": SHARED + JOURNAL, "auto": SHARED + JOURNAL}
+
+
+def presentation(options, links):
+    """Only pass public, validated display options to an archive page."""
+    if not isinstance(options, dict) or options.keys() - {"layout", "widgets", "navigation", "density"}:
+        raise ValueError("Invalid presentation options")
+    layout = options.get("layout", "auto")
+    if not isinstance(layout, str) or layout not in LAYOUTS:
+        raise ValueError("Invalid layout")
+    widgets = options.get("widgets", list(LAYOUTS[layout]))
+    if (not isinstance(widgets, list) or any(w not in LAYOUTS[layout] for w in widgets)
+            or len(set(widgets)) != len(widgets)):
+        raise ValueError("Invalid widgets for layout")
+    density = options.get("density", "album")
+    if density not in ("album", "compact") or ("density" in options and layout not in ("album", "auto")):
+        raise ValueError("Invalid album density")
+    navigation = options.get("navigation", "native")
+    if navigation not in ("native", "sections"):
+        raise ValueError("Invalid navigation")
+    return dict(layout=layout, widgets=widgets, density=density,
+                sections=links if navigation == "sections" else {})
+
+
 def read_catalog(path, *, counts=True):
     cards = []
     if not path.exists():
@@ -83,11 +111,15 @@ def read_catalog(path, *, counts=True):
     config = tomllib.loads(path.read_text())
     for row in config["collection"]:
         port = row["port"]
-        if type(port) is not int or port == PORT or not 1024 <= port <= 65535:
+        if (type(port) is not int or port == PORT or not 1024 <= port <= 65535
+                or any(card["port"] == port for card in cards)):
             raise ValueError("Invalid viewer port")
         links = row.get("links", {})
-        if not all(re.fullmatch(r"[a-zA-Z0-9_-]+", slug) for slug in links.values()):
+        if not isinstance(links, dict) or not all(
+                label.strip() and isinstance(slug, str) and re.fullmatch(r"[a-zA-Z0-9_-]+", slug)
+                for label, slug in links.items()):
             raise ValueError("Invalid section")
+        display = presentation(row.get("presentation", {}), links)
         count = None
         try:
             source = (path.parent / row["index"]).resolve()
@@ -103,7 +135,7 @@ def read_catalog(path, *, counts=True):
                           label=row["label"], links=links, count=count,
                           search=row.get("search"), gateway=row.get("gateway"),
                           python=row.get("python"), args=row.get("args", []),
-                          port=port, url=f"/view/{port}/"))
+                          presentation=display, port=port, url=f"/view/{port}/"))
     return cards
 
 
@@ -113,12 +145,18 @@ VIEW_POLICY = (
         "object-src 'none'; base-uri 'none'; form-action 'none'"
     )
 
-def decorate(content):
-    assets = (b'<link rel="stylesheet" href="/static/personal.css">'
-              b'<script defer src="/static/personal.js"></script>'
-              b'<link rel="stylesheet" href="/static/photoswipe/photoswipe.css">'
-              b'<link rel="stylesheet" href="/static/gallery.css">'
-              b'<script type="module" src="/static/gallery.js"></script>')
+def decorate(content, display=None):
+    if display is None:
+        display = presentation({}, {})
+    config = escape(json.dumps(display, ensure_ascii=True))
+    assets = f'<meta name="ks-presentation" content="{config}">'.encode()
+    assets += (b'<link rel="stylesheet" href="/static/personal.css">'
+               b'<script defer src="/static/personal.js"></script>')
+    if "lightbox" in display["widgets"]:
+        assets += b'<link rel="stylesheet" href="/static/photoswipe/photoswipe.css">'
+    if display["layout"] != "standard" or "lightbox" in display["widgets"]:
+        assets += (b'<link rel="stylesheet" href="/static/gallery.css">'
+                   b'<script type="module" src="/static/gallery.js"></script>')
     if settings.cloud:
         assets += b'<script defer src="/static/session.js"></script>'
     return content.replace(b"</head>", assets + b"</head>", 1)
@@ -205,17 +243,18 @@ async def search(request: Request):
 async def view(port: int, path: str, request: Request):
     """Relay only configured local viewers. Never forward credentials or redirects."""
     try:
-        ports = {c["port"] for c in read_catalog(CATALOG, counts=False)}
+        displays = {c["port"]: c["presentation"] for c in read_catalog(CATALOG, counts=False)}
     except (ValueError, OSError, KeyError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
-    if (port not in ports
+    if (port not in displays
             or any(part in {".", ".."} for part in path.split("/"))
             or not re.fullmatch(r"[\w./ -]*", path) or path.startswith("/")):
         return PlainTextResponse("Unknown collection or path", status_code=404)
     if settings.cloud and not settings.herd:
         if port not in collections:
             return Response(status_code=404)
-        response = await asyncio.to_thread(collections[port].response, path, request, decorate)
+        response = await asyncio.to_thread(collections[port].response, path, request,
+                                           partial(decorate, display=displays[port]))
         response.headers["Content-Security-Policy"] = VIEW_POLICY
         return response
     headers = {"Accept-Encoding": "identity"}
@@ -248,7 +287,7 @@ async def view(port: int, path: str, request: Request):
             and out.get("content-type", "").startswith("text/html") and "content-encoding" not in out):
         content = b"".join([chunk async for chunk in chunks()])
         out.pop("content-length", None)
-        return Response(decorate(content), headers=out)
+        return Response(decorate(content, displays[port]), headers=out)
     return StreamingResponse(chunks(), status_code=upstream.status_code, headers=out)
 
 

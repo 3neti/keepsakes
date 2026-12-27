@@ -99,7 +99,7 @@
 .md-typeset .ks-evidence-strip .ks-evidence > :first-child { margin:0; font-size:16px; font-weight:600 }
 .md-typeset .ks-evidence p { font-size:14px; margin:.5rem 0 }
 .md-typeset .ks-evidence > :last-child { margin-bottom:0 }
-.md-typeset .ks-evidence img.ks-zoom {
+.md-typeset .ks-evidence img {
   display:block; width:100%; height:clamp(180px,24vw,255px); object-fit:contain;
   border:0; background:white; border-radius:8px; margin:0;
 }
@@ -110,7 +110,7 @@
   .md-typeset .ks-finance { padding:14px }
   .md-typeset .ks-finance dl { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 8px }
   .md-typeset .ks-finance dd { font-size:16px }
-  .md-typeset .ks-evidence img.ks-zoom { height:225px }
+  .md-typeset .ks-evidence img { height:225px }
 }
 .md-typeset [data-ks-ledger] td:has(.ks-pesos) { color:var(--ks-muted); font-weight:400; font-size:12px }
 .md-typeset .ks-pesos { display:block; color:var(--ks-ink); font-weight:600; font-size:15px }

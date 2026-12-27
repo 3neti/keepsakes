@@ -48,7 +48,7 @@ function tableBlock(table) {
   return table.closest('.wide') || table.closest('.md-typeset__scrollwrap') || table;
 }
 
-function ledger(table, titles) {
+function ledger(table, titles, enabled) {
   const body = table.tBodies[0];
   const rows = Array.from(body.rows);
   if (!rows.length || rows.some(row => row.cells.length !== titles.length)) return;
@@ -61,7 +61,7 @@ function ledger(table, titles) {
   const scope = titles.includes('Archive reference') ? 'This page only' : 'This table';
   const original = scope + ' · ' + rows.length + ' records · Original order';
   const scroll = tableBlock(table);
-  if (rows.length > 1) {
+  if (enabled('sorting') && rows.length > 1) {
     note.textContent = original;
     scroll.before(note);
   }
@@ -71,7 +71,7 @@ function ledger(table, titles) {
     rows.forEach((row, i) => {
       const cell = row.cells[column];
       if (status.test(title)) badge(cell);
-      if (title === 'Amount (minor units)' && values[i][titles.indexOf('Currency')] === 'PHP' &&
+      if (enabled('amounts') && title === 'Amount (minor units)' && values[i][titles.indexOf('Currency')] === 'PHP' &&
           /^\d+$/.test(values[i][column])) {
         const display = document.createElement('strong');
         display.className = 'ks-pesos';
@@ -81,7 +81,7 @@ function ledger(table, titles) {
       if (monetary.test(title)) cell.classList.add('ks-money');
       if (keys[i] === null) cell.classList.add('ks-missing');
     });
-    if (rows.length < 2 || header.children.length) return;
+    if (!enabled('sorting') || rows.length < 2 || header.children.length) return;
     const control = document.createElement('button');
     control.type = 'button';
     control.className = 'ks-sort';
@@ -182,17 +182,19 @@ function evidence(article) {
   }
 }
 
-export function journal(article) {
+export function journal(article, enabled) {
   if (article.dataset.ksJournal) return;
   if (!article.querySelector('.evidence-preview, .album .wide, .album .tiles figure') &&
       !Array.from(article.querySelectorAll('thead th')).some(h =>
         ['Disbursed','Recorded value','Archive reference','Included total'].includes(h.textContent.trim()))) return;
   article.dataset.ksJournal = 'ready';
-  evidence(article);
+  if (enabled('evidence')) evidence(article);
+  if (!enabled('amounts') && !enabled('sorting')) return;
   for (const table of article.querySelectorAll('table')) {
     if (!table.tHead || !table.tBodies[0]) continue;
     const titles = Array.from(table.tHead.rows[0].cells, cell => cell.textContent.trim());
     const rows = Array.from(table.tBodies[0].rows);
+    if (!enabled('amounts') && (titles[1] === 'Recorded value' || titles[0] === 'Cash instruction')) continue;
     if (titles[1] === 'Recorded value') {
       const fields = new Map(rows.map(row => Array.from(row.cells, cell => cell.textContent.trim())));
       if (titles[0] === 'Detail') {
@@ -207,7 +209,7 @@ export function journal(article) {
     } else if (titles[0] === 'Cash instruction' && rows.length === 1) {
       summary(table, Array.from(rows[0].cells, (cell, i) => [titles[i], cell.textContent.trim()]), 'Voucher summary');
     } else if (titles.some(t => monetary.test(t) || t === 'Attempts')) {
-      ledger(table, titles);
+      ledger(table, titles, enabled);
     }
   }
 }

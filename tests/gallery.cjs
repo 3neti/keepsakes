@@ -41,6 +41,12 @@ async function check(browser, width) {
       const size = thumb ? (url.pathname.endsWith('1thumb.jpg') ? 'width="50" height="100"' : 'width="80" height="50"') : 'width="1200" height="1800"';
       return route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" ${size}><rect width="100%" height="100%" fill="blue"/></svg>`});
     }
+    if (url.searchParams.has('compact')) {
+      const display = {layout:'album',density:'compact',widgets:[],sections:{Photographs:'album'}};
+      const config = `<meta name="ks-presentation" content='${JSON.stringify(display)}'>
+        <script defer src="/static/personal.js"></script>`;
+      return route.fulfill({contentType:'text/html',body:config+album});
+    }
     return route.fulfill({contentType:'text/html',body:url.pathname.endsWith('/album/') ? album : fixture});
   });
   await page.goto(base+'/view/9101/photos/');
@@ -88,6 +94,17 @@ async function check(browser, width) {
   assert.equal(await action.textContent(), 'View item');
   await page.keyboard.press('Escape');
   await page.locator('.pswp').waitFor({state:'detached'});
+  await page.goto(base+'/view/9101/album/?compact=1');
+  await page.locator('.ks-album').waitFor();
+  assert.equal(await page.getByRole('button',{name:'Compact'}).getAttribute('aria-pressed'),'true');
+  assert.equal(await page.locator('.ks-zoom, #ks-tools button, #ks-tools a[href="/saved"]').count(),0);
+  await page.locator('.ks-sections summary').click();
+  const section = page.locator('.ks-sections a[aria-current]');
+  assert.equal(await section.getAttribute('href'),'/view/9101/album/');
+  await section.press('Escape');
+  assert.equal(await section.isVisible(),false);
+  await page.locator('.photos img').first().click();
+  assert.ok(page.url().endsWith('/item/000000000000/'));
   assert.deepEqual(errors,[]);
   await page.close();
   console.log('Gallery checks passed',width);

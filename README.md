@@ -57,6 +57,50 @@ The optional prefix selects paths in a JSON object mapping media paths to
 string identifiers. The homepage counts distinct identifiers. Index paths
 are relative to the catalog folder. An unavailable index displays a dash.
 
+### Collection presentation
+
+Add one inline `presentation` table inside each `[[collection]]` in your private
+catalog. Choose one of these examples per collection.
+
+```toml
+presentation = { layout = "album", density = "compact", navigation = "sections" }
+```
+
+```toml
+presentation = { layout = "journal", widgets = ["lightbox", "saved", "evidence", "amounts", "sorting"], navigation = "sections" }
+```
+
+```toml
+presentation = { layout = "standard", widgets = [], navigation = "native" }
+```
+
+| Layout | Behavior | Default widgets |
+|---|---|---|
+| standard | Retain the original page layout | lightbox, saved |
+| album | Justified rows for one photo-only grid. Density starts at album or compact | lightbox, saved |
+| journal | Enhance matching evidence cards and financial tables | lightbox, saved, evidence, amounts, sorting |
+| auto | Detect both supported formats for older catalogs | All five |
+
+Omitting presentation selects auto and native navigation. Explicit widgets
+replace the default list. The album layout works independently of lightbox.
+The saved widget groups Favorites, notes, tags and the Saved shortcut.
+Hiding it leaves annotations and the library Saved page intact. These options
+govern presentation only. Keep access controls and sensitive data policies
+separate. Home and authenticated sign-out remain available.
+
+Choose sections to add a toolbar menu from the existing links table in its
+configured order. Each value is a single local section slug. The homepage
+uses these same links. Native navigation keeps the original MkDocs sidebar
+without adding a menu. Reload a page to pick up presentation edits. Invalid
+settings or duplicate ports cause the catalog to be rejected. Restore the
+previous file if a change prevents loading.
+
+New collections can reuse existing widgets with compatible markup. The
+album expects a single .album with a.tile.photos children. The lightbox
+recognizes the supported item, preview and figure links. Journal enhancements
+use the published column labels and evidence markup. A different source
+schema may need an adapter. Configuration never imports custom scripts.
+
 ## Local boundaries
 
 Use only trusted local viewers with relative links. They share the same web

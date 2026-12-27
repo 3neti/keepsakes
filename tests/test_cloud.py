@@ -90,6 +90,7 @@ search="site/search/search_index.json"
 manifest="index.json"
 objects="objects"
 key_file="sample.agekey"
+presentation={layout="standard", widgets=["saved"]}
 """)
         identity = root / "sample.agekey"
         subprocess.run(["age-keygen", "-o", identity], check=True, stderr=subprocess.DEVNULL)
@@ -174,7 +175,10 @@ key_file="sample.agekey"
         auth = self.headers()
         self.assertEqual(get("/", headers={**auth, "Host": "wrong.example.org"}).status_code, 403)
         self.assertIn("Sample", get("/", headers=auth).text)
-        self.assertIn("personal.js", get("/view/9101/", headers=auth).text)
+        page = get("/view/9101/", headers=auth).text
+        self.assertIn("personal.js", page)
+        self.assertNotIn("gallery.js", page)
+        self.assertNotIn("sample.agekey", page)
         self.assertEqual(get("/view/9101/escape.txt", headers=auth).status_code, 404)
         url = "/view/9101/example.jpg"
         response = get(url, headers={**auth, "Range": "bytes=0-2"})

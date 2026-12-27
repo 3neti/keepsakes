@@ -1,4 +1,8 @@
-import PhotoSwipe from './photoswipe/photoswipe.esm.min.js';
+const config = document.querySelector('meta[name="ks-presentation"]');
+const display = config && JSON.parse(config.content);
+const layoutName = display?.layout || 'auto';
+const enabled = name => !display || display.widgets.includes(name);
+const PhotoSwipe = enabled('lightbox') && (await import('./photoswipe/photoswipe.esm.min.js')).default;
 
 const root = location.pathname.match(/^\/view\/\d+\//)?.[0];
 
@@ -87,7 +91,7 @@ function openGallery(items, selected) {
   viewer.init();
 }
 
-const items = Array.from(document.querySelectorAll('article img'), entry).filter(Boolean);
+const items = PhotoSwipe ? Array.from(document.querySelectorAll('article img'), entry).filter(Boolean) : [];
 for (const item of items) {
   const {img, link} = item;
   img.classList.add('ks-zoom');
@@ -116,14 +120,14 @@ for (const item of items) {
 // A mixed timeline, signature sheet or video section keeps its authored layout.
 const albums = [...document.querySelectorAll('article .album')];
 const group = albums.length === 1 && albums[0];
-if (group && group.children.length && 'ResizeObserver' in window &&
-    [...group.children].every(tile => tile.matches('a.tile.photos') && tile.querySelector('img.ks-zoom'))) {
-  import('./album.js').then(({layout}) => layout(group)).catch(() => {
+if (['auto', 'album'].includes(layoutName) && group && group.children.length && 'ResizeObserver' in window &&
+    [...group.children].every(tile => tile.matches('a.tile.photos') && tile.querySelector('img'))) {
+  import('./album.js').then(({layout}) => layout(group, display?.density)).catch(() => {
     // The original grid and image links work without the optional layout module.
   });
 }
 
 const article = document.querySelector('article.md-content__inner');
-if (article && article.querySelector('table, .evidence-preview, .tiles figure')) {
-  import('./journal.js').then(({journal}) => journal(article));
+if (['auto', 'journal'].includes(layoutName) && article && article.querySelector('table, .evidence-preview, .tiles figure')) {
+  import('./journal.js').then(({journal}) => journal(article, enabled));
 }

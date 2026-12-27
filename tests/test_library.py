@@ -1,3 +1,5 @@
+import json
+from html import unescape
 import tempfile
 import unittest
 from pathlib import Path
@@ -55,6 +57,39 @@ links = { Photos = "photos" }
 
     async def test_rejects_recursive_viewer(self):
         self.catalog.write_text(self.catalog.read_text().replace("9101", "8780"))
+        self.assertEqual((await self.client.get("/")).status_code, 503)
+
+    async def test_collection_presentation_is_scoped_and_escaped(self):
+        base = self.catalog.read_text()
+        self.catalog.write_text(base + 'presentation = {layout="standard", widgets=[], navigation="sections"}\n'
+                                + base.replace("9101", "9102").replace("Photos", '"<b>"') +
+                                'presentation = {layout="album", density="compact", navigation="sections"}\n')
+        def serve(request):
+            return httpx.Response(200, headers={"Content-Type": "text/html"},
+                                  stream=httpx.ByteStream(b"<html><head></head><body></body></html>"))
+        client = httpx.AsyncClient(transport=httpx.MockTransport(serve))
+        with patch.object(app.httpx, "AsyncClient", return_value=client):
+            simple = (await self.client.get("/view/9101/")).text
+        self.assertNotIn("gallery.js", simple)
+        self.assertIn("personal.js", simple)
+        self.assertNotIn("index.json", simple)
+        card = app.read_catalog(self.catalog)[1]
+        page = app.decorate(b"<head></head>", card["presentation"]).decode()
+        self.assertNotIn("<b>", page)
+        options = json.loads(unescape(page.split('content="')[1].split('"')[0]))
+        self.assertEqual(options, dict(layout="album", widgets=["lightbox", "saved"],
+                                       density="compact", sections={"<b>": "photos"}))
+
+    async def test_invalid_presentation_rejected(self):
+        base = self.catalog.read_text()
+        for invalid in ('layout="script"', 'widgets=["remote"]', 'widgets=["saved","saved"]',
+                        'layout="standard", widgets=["sorting"]', 'density="huge"',
+                        'layout="journal", density="compact"', 'navigation="https://example.org"',
+                        'typo=true', 'widgets="lightbox"'):
+            with self.subTest(invalid=invalid):
+                self.catalog.write_text(base + "presentation = {" + invalid + "}\n")
+                self.assertEqual((await self.client.get("/")).status_code, 503)
+        self.catalog.write_text(base + base)
         self.assertEqual((await self.client.get("/")).status_code, 503)
 
     async def test_gallery_assets_are_local_and_archive_only(self):

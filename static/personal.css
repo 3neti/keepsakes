@@ -20,3 +20,11 @@
 #ks-results section{border-top:1px solid #bac9bb;padding:22px 0;overflow-wrap:anywhere}
 #ks-results p{white-space:pre-wrap}
 #ks-results small{color:#59665e;letter-spacing:.07em;text-transform:uppercase}
+
+/* Optional archive shortcuts from the same catalog as the library cards. */
+#ks-tools .ks-sections { position:relative; margin:0; padding:0; border:0; box-shadow:none; background:none; overflow:visible; font:inherit }
+#ks-tools .ks-sections summary { display:list-item; cursor:pointer; margin:0; padding:8px 12px; border:1px solid #bac9bb; border-radius:10px; background:#fffef9; color:#214e40; font:inherit }
+#ks-tools .ks-sections summary::before,#ks-tools .ks-sections summary::after { display:none }
+#ks-tools .ks-sections nav { position:absolute; left:0; top:calc(100% + 5px); width:min(180px,52vw); z-index:5; background:#fffef9; color:#214e40; border:1px solid #bac9bb; box-shadow:0 8px 20px #214e4020; border-radius:12px; padding:5px }
+#ks-tools .ks-sections nav a { display:block; padding:9px; border-radius:7px; text-decoration:none; overflow-wrap:anywhere }
+#ks-tools .ks-sections a:is(:hover,:focus-visible,[aria-current]) { background:#e1eee6; color:#17433e }
