@@ -91,6 +91,7 @@
     };
   }
   window.KeepsakeAlbums = {button};
+  window.KeepsakeUI = {add, promptBox};
   if (!main) return;
 
   const tools = main.querySelector('#album-tools');
@@ -133,6 +134,10 @@
       add(link,'h2',item.title);
       if (!item.url) add(link,'p','Source page unavailable');
       const row = add(card,'div','',{className:'ks-album-actions'});
+      if (item.url) {
+        const [, , port, ...parts] = item.url.split('/');
+        window.KeepsakePeople?.button(row, {port:Number(port),path:parts.join('/'),title:item.title});
+      }
       async function change(action) {
         await api(action,{...key,member:item.id});
         await render();

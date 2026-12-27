@@ -125,3 +125,54 @@ search="site/search/search_index.json"
         second = (await self.album("show", album=key))["items"][1]
         await self.album("earlier", album=key, member=second["id"], version=result["version"])
         self.assertEqual((await self.album("list"))[0]["thumb"], second["thumb"])
+
+    async def person(self, action, expected=200, **values):
+        response = await self.client.post("/people", json=dict(action=action, **values))
+        self.assertEqual(response.status_code, expected, response.text)
+        return response.json() if expected == 200 else None
+
+    async def test_manual_people_cross_archive_links(self):
+        saved = (await self.post(note="Unchanged", favorite=True)).json()
+        album = await self.album("create", name="Trip", port=8101)
+        first = await self.person("create", name=" Alex ", detail="School", port=8101,
+                                  role="Pictured", note="On the left")
+        second = await self.person("create", name="Alex", detail="Work", port=8101, role="Signer")
+        await self.person("create", name="alex", detail=" school ", expected=409)
+        profiles = await self.person("list", port=8101)
+        self.assertEqual([person["linked"] for person in profiles], ["Pictured", "Signer"])
+        key = dict(person=first["id"], version=first["version"])
+        await self.person("link", port=8101, path="index.html", expected=409, **key)
+        result = await self.person("link", port=8102, role="Redeemer", title="A claim", **key)
+        await self.person("delete", expected=409, **key)
+        profile = await self.person("show", person=first["id"])
+        self.assertEqual([l["url"] for l in profile["links"]], ["/view/8102/", "/view/8101/"])
+        self.assertEqual(profile["links"][1]["note"], "On the left")
+        link = profile["links"][0]["id"]
+        await self.person("unlink", person=second["id"], version=second["version"], link=link, expected=404)
+        result = await self.person("change", person=first["id"], link=link, version=result["version"],
+                                   role="Issuer", note="Correction")
+        profile = await self.person("show", person=first["id"])
+        self.assertEqual(profile["links"][0]["role"], "Issuer")
+        result = await self.person("unlink", person=first["id"], link=link, version=result["version"])
+        result = await self.person("edit", person=first["id"], version=result["version"], name="Renamed")
+        await self.person("delete", person=first["id"], version=result["version"])
+        await self.person("show", person=first["id"], expected=404)
+        self.assertEqual((await self.person("list"))[0]["count"], 1)
+        self.assertEqual((await self.album("show", album=album["id"]))["items"][0]["url"], "/view/8101/")
+        self.assertEqual((await self.post("read")).json(), saved)
+        self.assertEqual((self.root / "site/index.html").read_text(), "original")
+
+    async def test_person_validation_and_missing_source(self):
+        await self.person("create", name=" ", expected=400)
+        await self.person("create", name="Person", role="Invalid", expected=400)
+        for path in ("../index.html", "/outside", "https://example.org", "missing/"):
+            await self.person("create", name="Person", path=path, port=8101, expected=404)
+        created = await self.person("create", name="Person", port=8101)
+        self.catalog.write_text(self.catalog.read_text().replace("port=8101", "port=8103"))
+        profile = await self.person("show", person=created["id"])
+        self.assertEqual(profile["links"][0]["url"], "/view/8103/")
+        self.catalog.write_text("collection=[]")
+        profile = await self.person("show", person=created["id"])
+        self.assertEqual(profile["links"][0]["url"], "")
+        self.client.headers["Origin"] = "https://example.org"
+        await self.person("list", expected=403)

@@ -74,3 +74,6 @@
 !/static/albums.js
 !/static/albums.css
 !/tests/albums.cjs
+!/people.py
+!/templates/people.html
+!/static/people.js

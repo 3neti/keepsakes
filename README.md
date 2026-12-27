@@ -502,3 +502,24 @@ membership records and name. It leaves archive files and annotations intact.
 Run node tests/albums.cjs from the repository root with Playwright on the
 module path and the Python virtual environment installed. The test uses a
 temporary catalog, database and loopback server.
+
+## People
+
+Open People to create or find a profile. Use + Person on a Timeline card,
+Saved page, album entry or archive toolbar to link a page to a profile.
+For a single photograph, open its item page first. The directory also
+links to the original People and Redeemers sections when configured in
+the catalog. Linking an archive profile does not link all its transactions.
+
+Profiles with the same name can have different distinguishing labels.
+Each profile can have one association per page with an editable role and
+context note. Several people can share a page. No identities are inferred
+from faces, names, phone numbers or matching files. Dates and previews
+come from the existing timeline when available.
+
+Profiles and link notes share the private Saved database and its encrypted
+backup. Anyone with access to this library can view and edit them. Page
+titles may contain sensitive information. Removing a profile deletes its
+links and context notes while preserving the original pages, other people,
+albums and Saved annotations. The disposable tests/albums.cjs browser
+suite covers both album and profile workflows.

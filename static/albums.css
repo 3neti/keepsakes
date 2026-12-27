@@ -25,3 +25,33 @@
 .moment-card .ks-album-btn { align-self:end; margin:0 12px 10px; padding:5px 10px }
 .ks-album-dialog .ks-album-btn { float:none }
 .ks-album-choices a { color:#214e40; padding:9px; border-radius:9px; background:#edf4ec }
+
+#ks-people { padding-block:48px; overflow-wrap:anywhere }
+#ks-people h1 { font-size:clamp(36px,5vw,60px) }
+#ks-people h2 { font-size:25px; margin:8px 0 }
+#people-status { color:var(--muted); max-width:68ch }
+#people-tools,.moment-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+#people-tools { margin:20px 0; align-items:end }
+#people-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:14px }
+#people-grid > * { background:#fffef9; padding:18px; border:1px solid var(--line); border-radius:14px }
+#people-grid > a:hover { border-color:var(--green); text-decoration:none }
+#people-grid p { white-space:pre-wrap; margin:10px 0 }
+#people-grid small { color:#975125; font-weight:600 }
+#people-grid img { display:block; width:100%; height:180px; object-fit:contain; margin-bottom:12px; background:#edf1eb; border-radius:9px }
+#people-grid .ks-album-actions { margin-top:14px }
+#ks-people aside { margin-top:36px; border-top:1px solid var(--line); padding-top:20px }
+#ks-people aside a { display:inline-block; margin:0 18px 10px 0; text-decoration:underline }
+.ks-person-field { display:block; font:14px/1.45 system-ui; margin-bottom:12px; max-width:100% }
+#people-tools .ks-person-field { margin-bottom:0 }
+.ks-person-field :is(input,select,textarea),.ks-person-btn {
+  display:block; width:100%; padding:8px 11px; font:15px/1.45 system-ui; border-radius:10px; border:1px solid #bac9bb;
+  background:#fffef9; color:#214e40; box-sizing:border-box; margin-top:4px;
+}
+.ks-person-field textarea { min-height:70px; resize:vertical }
+.ks-person-field input:focus { outline:2px solid #975125 }
+.ks-person-btn { cursor:pointer; float:none; width:auto; margin:0; text-align:left; overflow-wrap:anywhere }
+.ks-person-btn:enabled:hover,#people-tools button:first-of-type { background:#214e40; color:white }
+.ks-album-dialog .ks-person-btn { margin-bottom:8px }
+.ks-album-dialog .ks-person-btn[hidden],.ks-album-choices a[hidden] { display:none }
+.moment-actions { justify-content:flex-end; padding:0 12px 10px; gap:6px }
+.moment-actions .ks-person-btn,.moment-card .moment-actions .ks-album-btn { margin:0; font-size:14px; padding:5px 10px }

@@ -1,0 +1,118 @@
+"""Owner-curated identities and explicit, contextual page associations."""
+import sqlite3
+import uuid
+from typing import Literal
+
+from fastapi import HTTPException
+from pydantic import BaseModel, ConfigDict, Field
+
+from personal import database, page_key
+import timeline
+
+
+class PersonEdit(BaseModel):
+    model_config = ConfigDict(strict=True, extra="forbid")
+    action: Literal["list", "show", "create", "edit", "delete", "link", "change", "unlink"]
+    person: str = Field(default="", max_length=32)
+    version: str = Field(default="", max_length=32)
+    name: str = Field(default="", max_length=100)
+    detail: str = Field(default="", max_length=120)
+    link: str = Field(default="", max_length=32)
+    port: int = 0
+    path: str = Field(default="", max_length=1024)
+    title: str = Field(default="", max_length=300)
+    role: Literal["Related", "Pictured", "Conversation participant", "Signer", "Redeemer", "Issuer"] = "Related"
+    note: str = Field(default="", max_length=1000)
+
+
+def people(root, cards, edit, data=None):
+    root = root.resolve()
+    action = edit.action
+    page = None
+    if action == "link" or edit.port:
+        card = next((c for c in cards if c["port"] == edit.port), None)
+        page = page_key(root, card, edit.path)
+    with database(root, data) as db:
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("""CREATE TABLE IF NOT EXISTS people (
+            id TEXT PRIMARY KEY, name TEXT NOT NULL, detail TEXT NOT NULL,
+            sort_name TEXT NOT NULL, sort_detail TEXT NOT NULL, version TEXT NOT NULL,
+            UNIQUE(sort_name,sort_detail))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS person_links (
+            id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
+            collection TEXT NOT NULL, path TEXT NOT NULL, title TEXT NOT NULL,
+            role TEXT NOT NULL, note TEXT NOT NULL, UNIQUE(person,collection,path))""")
+        db.execute("BEGIN" if action in {"list", "show"} else "BEGIN IMMEDIATE")
+        if action == "list":
+            return [dict(row) for row in db.execute("""
+                SELECT p.id,p.name,p.detail,p.version,count(l.id) AS count,
+                    max(CASE WHEN l.collection=? AND l.path=? THEN l.role END) AS linked
+                FROM people p LEFT JOIN person_links l ON p.id=l.person
+                GROUP BY p.id ORDER BY p.sort_name,p.sort_detail""", page or (None, None))]
+        person = edit.person
+        version = uuid.uuid4().hex
+        if action != "create":
+            row = db.execute("SELECT id,name,detail,version FROM people WHERE id=?", (person,)).fetchone()
+            if not row:
+                raise HTTPException(404)
+            if action == "show":
+                links = db.execute("SELECT * FROM person_links WHERE person=? ORDER BY rowid DESC",
+                                   (person,)).fetchall()
+                db.commit()
+                return dict(row, links=describe(root, cards, links))
+            if row["version"] != edit.version:
+                raise HTTPException(409, "Stale profile")
+        if action == "delete":
+            db.execute("DELETE FROM people WHERE id=?", (person,))
+            return {"deleted": True}
+        if action in {"create", "edit"}:
+            name = " ".join(edit.name.split())
+            detail = " ".join(edit.detail.split())
+            if not name:
+                raise HTTPException(400)
+            fields = (name, detail, name.casefold(), detail.casefold())
+            try:
+                if action == "create":
+                    person = uuid.uuid4().hex
+                    db.execute("INSERT INTO people VALUES (?,?,?,?,?,?)", (person, *fields, version))
+                else:
+                    db.execute("UPDATE people SET name=?,detail=?,sort_name=?,sort_detail=? WHERE id=?",
+                               (*fields, person))
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, "Duplicate profile")
+        if action == "link" or (action == "create" and page):
+            title = edit.title.strip() or page[1] or card["title"]
+            try:
+                db.execute("INSERT INTO person_links VALUES (?,?,?,?,?,?,?)",
+                           (uuid.uuid4().hex, person, *page, title, edit.role, edit.note.strip()))
+            except sqlite3.IntegrityError:
+                raise HTTPException(409, "Already linked")
+        if action in {"change", "unlink"}:
+            if action == "change":
+                result = db.execute("UPDATE person_links SET role=?,note=? WHERE person=? AND id=?",
+                                    (edit.role, edit.note.strip(), person, edit.link))
+            else:
+                result = db.execute("DELETE FROM person_links WHERE person=? AND id=?", (person, edit.link))
+            if not result.rowcount:
+                raise HTTPException(404)
+        db.execute("UPDATE people SET version=? WHERE id=?", (version, person))
+        return dict(id=person, version=version)
+
+
+def describe(root, cards, links):
+    catalog = {card["identity"]: card for card in cards}
+    events, _ = timeline.entries(root, cards) if links else ([], [])
+    context = {item["url"]: item for item in events}
+    items = []
+    for link in links:
+        card = catalog.get(link["collection"])
+        try:
+            _, path = page_key(root, card, link["path"])
+            url = card["url"] + path
+        except (HTTPException, OSError):
+            url = ""
+        event = context.get(url, {})
+        items.append(dict(id=link["id"], title=link["title"], note=link["note"], role=link["role"],
+                          url=url, thumb=event.get("thumb", ""), date=event.get("date", ""),
+                          basis=event.get("basis", ""), collection=card["title"] if card else "Unavailable collection"))
+    return items

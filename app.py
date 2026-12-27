@@ -21,6 +21,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from fastapi import Response
 from personal import Edit, personal
 from albums import AlbumEdit, albums
+from people import PersonEdit, people
 from settings import Settings, environment
 from library_search import LibrarySearch
 import timeline
@@ -161,6 +162,7 @@ def decorate(content, display=None):
     assets += (b'<link rel="stylesheet" href="/static/personal.css">'
                b'<link rel="stylesheet" href="/static/albums.css">'
                b'<script defer src="/static/albums.js"></script>'
+               b'<script defer src="/static/people.js"></script>'
                b'<script defer src="/static/personal.js"></script>')
     if "lightbox" in display["widgets"]:
         assets += b'<link rel="stylesheet" href="/static/photoswipe/photoswipe.css">'
@@ -226,6 +228,19 @@ async def album_page():
     return templates.get_template("albums.html").render()
 
 
+@app.get("/people", response_class=HTMLResponse)
+async def people_page():
+    try:
+        cards = read_catalog(CATALOG, counts=False)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return PlainTextResponse("Catalog unavailable", status_code=503)
+    sources = [(card["title"], label, card["url"] + slug + "/")
+               for card in cards for label, slug in card["links"].items()
+               if slug in {"people", "redeemers", "issuers"}]
+    return templates.get_template("people.html").render(sources=sources)
+
+
+@app.post("/people")
 @app.post("/albums")
 @app.post("/personal")
 async def annotations(request: Request):
@@ -233,7 +248,8 @@ async def annotations(request: Request):
             or request.headers.get("content-type", "").split(";")[0] != "application/json"):
         return PlainTextResponse("Invalid origin or format", status_code=403)
     try:
-        model, handler = (AlbumEdit, albums) if request.url.path == "/albums" else (Edit, personal)
+        model, handler = {"/people": (PersonEdit, people), "/albums": (AlbumEdit, albums),
+                          "/personal": (Edit, personal)}[request.scope["path"]]
         edit = model.model_validate_json(await request.body())
     except ValueError:
         return PlainTextResponse("Invalid edit", status_code=400)

@@ -36,3 +36,6 @@
 !templates/albums.html
 !static/albums.js
 !static/albums.css
+!people.py
+!templates/people.html
+!static/people.js

@@ -66,7 +66,14 @@ async function check(browser,base,width) {
   await dialog.locator('a').click();
   await page.locator('#album-grid section').nth(1).waitFor();
   assert.equal(await page.locator('#album-grid small').first().textContent(),'Collection 2');
-  await page.locator('#album-grid button:enabled').first().click();
+  await page.locator('#album-grid .ks-person-btn').first().click();
+  await dialog.getByLabel('Name',{exact:true}).fill('Alex');
+  await dialog.getByLabel('Distinguishing label (optional)').fill('College');
+  await dialog.locator('select').selectOption('Pictured');
+  await dialog.locator('textarea').fill('On the left');
+  await click('Create and link');
+  await click('Done');
+  await page.getByRole('button',{name:'Later',exact:true}).first().click();
   await page.locator('#album-grid section:first-child small').filter({hasText:'Collection 1'}).waitFor();
   await click('Rename');
   await dialog.locator('input').fill('Trip');
@@ -82,9 +89,38 @@ async function check(browser,base,width) {
   await dialog.getByRole('button',{name:'Delete album'}).click();
   await page.getByRole('button',{name:'New album'}).waitFor();
   assert.equal(await page.locator('#album-grid section').count(),0);
+  await page.goto(base+'/saved');
+  await page.locator('#ks-results .ks-person-btn').click();
+  await dialog.getByLabel('Find a person').fill('College');
+  await click('Alex · College');
+  await dialog.locator('select').selectOption('Redeemer');
+  await click('Link page');
+  await dialog.locator('a').click();
+  await page.locator('#people-grid section').nth(1).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  assert.equal(await page.locator('#people-grid small').first().textContent(),'Collection 1 · Redeemer');
+  await page.getByText('On the left',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Edit link'}).first().click();
+  await dialog.locator('select').selectOption('Issuer');
+  await click('Save link');
+  await page.getByText('Collection 1 · Issuer',{exact:true}).waitFor();
+  await page.goto(base+'/timeline');
+  await page.locator('.moment-card .ks-person-btn').first().click();
+  await dialog.getByText('Alex · College · Pictured ✓').click();
+  await click('Edit person');
+  await dialog.getByLabel('Name',{exact:true}).fill('Alex Smith');
+  await click('Save person');
+  await page.getByRole('heading',{name:'Alex Smith'}).waitFor();
+  await page.getByRole('button',{name:'Unlink'}).first().click();
+  await click('Remove link');
+  await page.getByText('College · 1 linked page').waitFor();
+  await click('Delete person');
+  await click('Delete profile');
+  await page.getByRole('button',{name:'New person'}).waitFor();
+  assert.equal(await page.locator('#people-grid > a').count(),0);
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log('Album checks passed',width);
+  console.log('Album and People checks passed',width);
 }
 (async()=>{
   const server=spawn('.venv/bin/python',['-c',fixture],{env:{...process.env,KEEPSAKES_DATA_DIR:root,

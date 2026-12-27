@@ -5,6 +5,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
+from people import PersonEdit, people
 from albums import albums, AlbumEdit
 from personal import Edit, personal
 from saved_backup import backup, recover
@@ -56,6 +57,20 @@ class BackupTests(unittest.TestCase):
         restored = albums(self.root, cards, AlbumEdit(action="show", album=album["id"]), folder)
         self.assertEqual(restored["name"], "Trip")
         self.assertEqual(restored["items"][0]["url"], "/view/8080/")
+
+    def test_people_and_link_context_restore(self):
+        cards = [dict(identity="sample", port=8100, title="Photos", search="site/search/index.json", url="/view/8100/")]
+        (self.root / "site").mkdir()
+        (self.root / "site/index.html").touch()
+        result = people(self.root, cards, PersonEdit(action="create", name="Alex", port=8100,
+                                                     role="Pictured", note="At the park"))
+        archive, _ = backup(self.root, self.key)
+        folder = self.root / "recovered-people"
+        recover(archive, self.key, folder)
+        restored = people(self.root, cards, PersonEdit(action="show", person=result["id"]), folder)
+        self.assertEqual(restored["name"], "Alex")
+        self.assertEqual(restored["links"][0]["note"], "At the park")
+        self.assertEqual(restored["links"][0]["role"], "Pictured")
 
     def test_missing_database_does_not_create_one(self):
         with self.assertRaises(sqlite3.OperationalError):

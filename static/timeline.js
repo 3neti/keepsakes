@@ -23,10 +23,13 @@
     const card = add(list, 'div', '', 'moment-card');
     const link = add(card, 'a', '', 'moment');
     link.href = item.url;
-    window.KeepsakeAlbums?.button(card, {
+    const actions = add(card, 'div', '', 'moment-actions');
+    const page = {
       port:item.port, path:item.url.split('/').slice(3).join('/'),
       title:[item.title, item.date.slice(0,10)].filter(Boolean).join(' · ')
-    });
+    };
+    window.KeepsakeAlbums?.button(actions, page);
+    window.KeepsakePeople?.button(actions, page);
     if (item.thumb) {
       const img = add(link, 'img');
       img.loading = 'lazy';
