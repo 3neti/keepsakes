@@ -441,3 +441,40 @@ No new network services, indexes or archive rebuilds are needed.
 
 Run node tests/journal.cjs with Playwright on the module path to check
 synthetic journal data. Run node tests/gallery.cjs to check the image viewer.
+
+## Unified timeline
+
+For each participating collection set one inline timeline entry in the private
+library.toml. The existing search path locates the published site. These are
+examples for three separate collections.
+
+```toml
+timeline = { kind = "album", source = "photos/inventory/manifest.json" }
+```
+
+```toml
+timeline = { kind = "claims", source = "archive/extracted/snapshot/redemptions.json" }
+```
+
+```toml
+timeline = { kind = "vouchers", source = "legacy/site/redemptions/index.html" }
+```
+
+Run `.venv/bin/python timeline.py` with requirements-lab.txt installed on the
+private Mac after rebuilding a source archive or changing configured paths.
+The builder checks the item pages and thumbnail files, then writes a private
+timelines/<port>.json file per collection beside the catalog. Keep these
+indexes outside Git. An overwritten source at the same path needs an explicit
+rebuild. Serving prebuilt indexes does not require access to the original
+database. The local loopback library has the same privacy limits as the
+other archive pages. Use the authenticated Herd site for protected viewing.
+
+The Timeline link opens /timeline. Camera times retain the original clock
+values. Estimated file modification dates use Manila time and are opt-in.
+Undated items appear last. Claims use completion first, then attempt time,
+converted to Manila. Voucher entries use the published redemption minute.
+All attempts retain their source status, including failures. The timeline
+does not calculate totals. Filters and the displayed entry count are retained
+in the URL fragment for return navigation. Source references, archive page
+links and thumbnail paths are private. Original filenames, contact numbers,
+coordinates and payout details are omitted from the timeline index.

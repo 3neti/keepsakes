@@ -65,3 +65,7 @@
 !/static/album.js
 !/static/journal.js
 !/tests/journal.cjs
+!/timeline.py
+!/templates/timeline.html
+!/static/timeline.js
+!/tests/test_timeline.py

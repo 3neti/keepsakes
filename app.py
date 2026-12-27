@@ -22,6 +22,7 @@ from fastapi import Response
 from personal import Edit, personal
 from settings import Settings, environment
 from library_search import LibrarySearch
+import timeline
 
 search_index = LibrarySearch()
 atexit.register(search_index.close)
@@ -120,6 +121,12 @@ def read_catalog(path, *, counts=True):
                 for label, slug in links.items()):
             raise ValueError("Invalid section")
         display = presentation(row.get("presentation", {}), links)
+        source_spec = row.get("timeline")
+        if source_spec is not None and (
+                not isinstance(source_spec, dict) or set(source_spec) != {"kind", "source"}
+                or source_spec["kind"] not in timeline.KINDS or not isinstance(source_spec["source"], str)
+                or not row.get("search")):
+            raise ValueError("Invalid timeline source")
         count = None
         try:
             source = (path.parent / row["index"]).resolve()
@@ -135,7 +142,7 @@ def read_catalog(path, *, counts=True):
                           label=row["label"], links=links, count=count,
                           search=row.get("search"), gateway=row.get("gateway"),
                           python=row.get("python"), args=row.get("args", []),
-                          presentation=display, port=port, url=f"/view/{port}/"))
+                          presentation=display, timeline=source_spec, port=port, url=f"/view/{port}/"))
     return cards
 
 
@@ -189,6 +196,16 @@ async def library():
     for card, online in zip(cards, statuses):
         card["online"] = online
     return templates.get_template("library.html").render(cards=cards, live=sum(statuses))
+
+
+@app.get("/timeline", response_class=HTMLResponse)
+async def chronology():
+    try:
+        cards = [c for c in read_catalog(CATALOG, counts=False) if c["timeline"]]
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        return PlainTextResponse("Catalog unavailable", status_code=503)
+    events, unavailable = await asyncio.to_thread(timeline.entries, CATALOG.parent, cards)
+    return templates.get_template("timeline.html").render(cards=cards, events=events, unavailable=unavailable)
 
 
 @app.get("/auth/check")

@@ -67,3 +67,36 @@ dialog a{padding:12px 0;border-top:1px solid var(--line)}
 @media(max-width:850px){.top{flex-wrap:wrap}}
 
 #results{margin-bottom:32px}
+
+/* The collection timeline */
+.bar { flex-wrap:wrap; height:auto; min-height:80px; padding-block:12px; gap:12px 20px }
+.chronology { padding:clamp(30px,5vw,68px) 0 72px }
+.chronology .explain,#time-count,.time-options span { color:var(--muted); font-size:14px }
+.time-controls,.time-options { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:22px 0 12px }
+.time-controls label { flex:1 1 140px; min-width:0; font-size:14px; font-weight:600; color:var(--green) }
+.time-controls label:first-child { flex-grow:1.6; flex-basis:195px }
+.time-controls select,.time-controls button,#more {
+  display:block; background:#fffefa; color:var(--green); border:1px solid #cdd6cc;
+  padding:10px; border-radius:10px; font:15px/1.4 system-ui; cursor:pointer; min-height:44px
+}
+.time-controls select { width:100%; margin-top:4px }
+.time-options { margin:12px 0; align-items:center; gap:4px 14px; font-size:15px }
+.time-options input { width:17px; height:17px; vertical-align:middle; accent-color:var(--green) }
+.time-options input:focus-visible { outline:2px solid #975125 }
+.chronology h2 { display:flex; align-items:center; gap:16px; font-size:30px; margin:32px 0 16px }
+.chronology h2::after { content:''; height:1px; background:var(--line); flex:1 }
+.moments { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,315px),1fr)); gap:12px }
+.moment { display:flex; align-items:center; gap:16px; padding:13px; background:#fffefa;
+  border:1px solid var(--line); border-radius:14px; overflow-wrap:anywhere }
+.moment:hover { text-decoration:none; border-color:var(--green); box-shadow:0 3px 9px #214e4010 }
+.moment img,.monogram { flex:none; width:clamp(75px,24vw,108px); height:118px; object-fit:contain;
+  background:#edf1eb; border-radius:9px }
+.monogram { display:grid; place-content:center; font:italic 44px var(--serif); color:#688476 }
+.moment small,.moment strong,.moment time,.moment .basis,.claim-state { display:block }
+.moment small { font-size:12px; font-weight:600; color:#975125 }
+.moment strong { font:normal 21px/1.25 var(--serif); margin:3px 0 }
+.moment time { font-size:14px; font-variant-numeric:tabular-nums }
+.moment .basis,.claim-state { color:var(--muted); font-size:13px }
+.moment .approx { color:#91471e }
+#more { margin:24px auto 0; padding-inline:24px; background:var(--green); color:white }
+@media(max-width:650px) { .bar .brand { width:100% } .bar { justify-content:flex-start; font-size:14px } }

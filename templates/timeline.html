@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Timeline · {{ app_name }}</title>
+<link rel="stylesheet" href="/static/library.css">
+<script src="/static/timeline.js" defer></script>
+{% if cloud %}<script src="/static/session.js" defer></script>{% endif %}
+</head>
+<body>
+<header><div class="wrap bar">
+  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>{{ app_name }}</a>
+  <a href="/">All collections</a>
+  <a href="/saved">★ Saved</a>
+</div></header>
+<main class="wrap chronology">
+  <p class="eyebrow">Across your collections</p>
+  <h1>Timeline</h1>
+  <p class="explain">Redemptions use Manila time. Camera dates appear as recorded, with no time zone assumed.</p>
+  {% if unavailable %}<p role="alert">Timeline unavailable for {{ unavailable|join(', ') }}. Rebuild the affected index.</p>{% endif %}
+  <div class="time-controls">
+    <label>Collection<select id="collection">
+      <option value="">All collections</option>
+      {% for card in cards %}<option value="{{ card.port }}">{{ card.title }}</option>{% endfor %}
+    </select></label>
+    <label>Year<select id="year"><option value="">All years</option></select></label>
+    <label>Month<select id="month"><option value="">All months</option></select></label>
+    <label>Order<select id="order"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
+    <button id="reset">Reset</button>
+  </div>
+  <div class="time-options">
+    <label><input type="checkbox" id="estimated"> Include estimated dates <span id="estimated-count"></span></label>
+    <span>Estimated dates use file modification time in Manila.</span>
+  </div>
+  <p role="status" id="time-count"></p>
+  <div id="months"></div>
+  <button id="more" hidden>Show more</button>
+  <noscript>Enable JavaScript to filter the timeline or browse the individual collections.</noscript>
+</main>
+<script type="application/json" id="events">{{ events|tojson }}</script>
+</body></html>

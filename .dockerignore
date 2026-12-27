@@ -29,3 +29,6 @@
 !static/justified-layout/**
 !static/album.js
 !static/journal.js
+!timeline.py
+!templates/timeline.html
+!static/timeline.js

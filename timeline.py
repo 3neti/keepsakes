@@ -1,0 +1,155 @@
+"""Build minimal, local timeline indexes from frozen archives. No media downloads."""
+from datetime import datetime
+import json
+import os
+from pathlib import Path
+import re
+import tempfile
+from urllib.parse import urljoin
+from zoneinfo import ZoneInfo
+
+CATEGORIES = dict(photos="Photograph", videos="Video", signatures="Signature",
+                  mosaic="Mosaic", screens="Screenshot", chats="Conversation", review="Needs review")
+KINDS = {"album", "claims", "vouchers"}
+ROUTE = re.compile(r"(?:item/[0-9a-f]{12}|redemptions/claim-\d+|vouchers/v\d+)/")
+THUMB = re.compile(r"(?:thumbs/[0-9a-f]{12}\.jpg|images/thumbnails/[0-9a-f]{64}\.jpg|"
+                   r"assets/pay-code-\d+/claim-\d+/[a-z-]+-preview\.png)")
+
+
+def inside(root, relative):
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root.resolve()):
+        raise ValueError("Timeline source outside collection storage")
+    return path
+
+
+def album(records):
+    for row in records:
+        key = row["id"]
+        day = row["day"]
+        if day == "Undated":
+            stamp, basis = "", "Undated"
+        else:
+            basis = {"Camera timestamp": "Camera", "File modified · Manila": "File modified",
+                     "Manual date": "Manual date"}[row["basis"]]
+            stamp = day + "T" + (row["time"] if basis != "Manual date" else "00:00:00")
+        yield dict(date=stamp, basis=basis, title=CATEGORIES[row["cat"]],
+                   path=f"item/{key}/", image=f"thumbs/{key}.jpg", status="")
+
+
+def claims(records):
+    for row in records:
+        complete = row.get("completed_at")
+        observed = datetime.fromisoformat(complete or row["attempted_at"])
+        if observed.tzinfo is None:
+            raise ValueError("Missing claim timezone")
+        stamp = observed.astimezone(ZoneInfo("Asia/Manila")).replace(tzinfo=None).isoformat(timespec="seconds")
+        ref = row["reference"]
+        yield dict(date=stamp, basis="Completed" if complete else "Attempted", title=ref,
+                   path=f"redemptions/{ref}/", image="", status=row["status"])
+
+
+def vouchers(document):
+    from bs4 import BeautifulSoup
+    table = BeautifulSoup(document, "html.parser").select_one("article table")
+    if table is None or [h.get_text(strip=True) for h in table.select("th")][:2] != ["Voucher", "Redeemed"]:
+        raise ValueError("Unrecognized voucher table")
+    for row in table.select("tbody tr"):
+        cells = row.select("td")
+        target = urljoin("/redemptions/", cells[0].a["href"])
+        stamp = datetime.strptime(cells[1].get_text(strip=True), "%d %b %Y · %H:%M")
+        yield dict(date=stamp.isoformat(), basis="Redeemed", title="Voucher " + Path(target).name,
+                   path=target.removeprefix("/"), image="", status="")
+
+
+def validate(row):
+    if row["basis"] not in ("Undated", "Camera", "File modified", "Manual date", "Completed", "Attempted", "Redeemed"):
+        raise ValueError("Unrecognized date source")
+    if not ROUTE.fullmatch(row["path"]) or (row["image"] and not THUMB.fullmatch(row["image"])):
+        raise ValueError("Invalid timeline destination")
+    if row["date"]:
+        datetime.strptime(row["date"], "%Y-%m-%dT%H:%M:%S")
+    elif row["basis"] != "Undated":
+        raise ValueError("Missing timeline date")
+
+
+def build(root, card):
+    from bs4 import BeautifulSoup
+    spec = card["timeline"]
+    site = inside(root, card["search"]).parent.parent
+    kind = spec["kind"]
+    source = inside(root, spec["source"]).read_text()
+    if kind == "album":
+        records = album(json.loads(source))
+    elif kind == "claims":
+        records = claims(json.loads(source)["records"])
+    elif kind == "vouchers":
+        records = vouchers(source)
+    else:
+        raise ValueError("Unknown timeline source")
+    result = []
+    seen = set()
+    for item in records:
+        validate(item)
+        path = item["path"]
+        page = inside(site, path + "index.html")
+        if not page.is_file() or path in seen:
+            raise ValueError("Missing or duplicate timeline page")
+        seen.add(path)
+        if kind != "album":
+            doc = BeautifulSoup(page.read_text(), "html.parser")
+            for img in doc.select("article img[src]"):
+                thumb = urljoin("/" + path, img["src"]).removeprefix("/")
+                if THUMB.fullmatch(thumb):
+                    item["image"] = thumb
+                    break
+        if item["image"] and not inside(site, item["image"]).is_file():
+            raise ValueError("Missing local preview")
+        result.append(item)
+    if not result:
+        raise ValueError("Empty timeline")
+    return result
+
+
+def index_path(root, card):
+    return inside(root, f'timelines/{card["port"]}.json')
+
+
+def save(root, card, rows):
+    path = index_path(root, card)
+    path.parent.mkdir(mode=0o700, exist_ok=True)
+    with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
+        json.dump(dict(identity=card["identity"], source=card["timeline"], events=rows), tmp)
+    os.replace(tmp.name, path)
+
+
+def entries(root, cards):
+    events, unavailable = [], []
+    for card in cards:
+        if not card.get("timeline"):
+            continue
+        try:
+            data = json.loads(index_path(root, card).read_text())
+            if not data["events"] or data["identity"] != card["identity"] or data["source"] != card["timeline"]:
+                raise ValueError("Stale timeline")
+            batch = []
+            for row in data["events"]:
+                validate(row)
+                batch.append(dict(port=card["port"], collection=card["title"], date=row["date"],
+                                  basis=row["basis"], title=row["title"], status=row["status"],
+                                  url=card["url"] + row["path"],
+                                  thumb=card["url"] + row["image"] if row["image"] else ""))
+            events.extend(batch)
+        except (OSError, TypeError, KeyError, ValueError):
+            unavailable.append(card["title"])
+    return sorted(events, key=lambda event: event["date"], reverse=True), unavailable
+
+
+if __name__ == "__main__":
+    import app
+    os.umask(0o077)
+    for card in app.read_catalog(app.CATALOG, counts=False):
+        if card["timeline"]:
+            rows = build(app.CATALOG.parent, card)
+            save(app.CATALOG.parent, card, rows)
+            print(card["port"], len(rows), "entries,", sum(bool(r["image"]) for r in rows), "previews")

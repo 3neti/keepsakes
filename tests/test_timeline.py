@@ -1,0 +1,87 @@
+import json
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+import httpx
+
+import app
+import timeline
+
+
+class TimelineTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+        catalog = self.root / "library.toml"
+        catalog.write_text("""[[collection]]
+title="Album"
+description="Example"
+port=9101
+search="site/search/search_index.json"
+index="example.json"
+label="Photos"
+timeline={kind="album", source="private-manifest.json"}
+""")
+        self.enterContext(patch.object(app, "CATALOG", catalog))
+        self.card = app.read_catalog(catalog, counts=False)[0]
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app),
+                                        base_url="http://127.0.0.1:8780")
+        self.addAsyncCleanup(self.client.aclose)
+
+    def test_claim_dates_and_no_contact_export(self):
+        source = dict(reference="claim-000001", attempted_at="2025-12-31T16:02:03Z",
+                      status="execution_failed", mobile="private-number")
+        attempt, complete = timeline.claims([source, dict(source, completed_at="2026-01-02T04:00:00+08:00")])
+        self.assertEqual((attempt["date"], attempt["basis"]), ("2026-01-01T00:02:03", "Attempted"))
+        self.assertEqual((complete["date"], complete["basis"]), ("2026-01-02T04:00:00", "Completed"))
+        self.assertNotIn("private-number", json.dumps(attempt))
+        self.assertEqual(attempt["status"], "execution_failed")
+        with self.assertRaises(ValueError):
+            list(timeline.claims([dict(source, attempted_at="2026-01-01T01:00:00")]))
+
+    def test_voucher_uses_local_page_only(self):
+        doc = """<article><table><thead><tr><th>Voucher</th><th>Redeemed</th></tr></thead>
+        <tbody><tr><td><a href="../vouchers/v0001/">private-code</a></td>
+        <td>31 Jan 2026 · 13:30</td></tr></tbody></table></article>"""
+        row = next(timeline.vouchers(doc))
+        self.assertEqual(row["date"], "2026-01-31T13:30:00")
+        self.assertEqual(row["path"], "vouchers/v0001/")
+        self.assertNotIn("private-code", json.dumps(row))
+
+    async def test_photo_privacy_provenance_and_missing_index(self):
+        rows = []
+        for i, basis in enumerate(["Camera timestamp", "File modified · Manila", "Unknown"]):
+            key = f"{i:012x}"
+            rows.append(dict(id=key, cat="photos", day="Undated" if i == 2 else "2025-03-02",
+                             basis=basis, time="12:00:00", file="original-secret.jpg"))
+            for path in [f"item/{key}/index.html", f"thumbs/{key}.jpg"]:
+                dest = self.root / "site" / path
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.touch()
+        (self.root / "private-manifest.json").write_text(json.dumps(rows))
+        self.assertIn("Timeline unavailable", (await self.client.get("/timeline")).text)
+        records = timeline.build(self.root, self.card)
+        self.assertEqual([r["basis"] for r in records], ["Camera", "File modified", "Undated"])
+        self.assertEqual(records[-1]["date"], "")
+        timeline.save(self.root, self.card, records)
+        response = await self.client.get("/timeline")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("no-store", response.headers["cache-control"])
+        self.assertIn("/view/9101/item/000000000001/", response.text)
+        self.assertNotIn("original-secret", response.text)
+        self.assertNotIn("private-manifest", response.text)
+        self.assertNotIn("Timeline unavailable", response.text)
+        records[0]["image"] = "https://example.org/photo.jpg"
+        timeline.save(self.root, self.card, records)
+        self.assertIn("Timeline unavailable", (await self.client.get("/timeline")).text)
+
+    def test_mismatched_index_or_traversal_is_rejected(self):
+        timeline.save(self.root, self.card, [dict(date="", basis="Undated", title="Photograph",
+                                               image="", path="item/000000000000/", status="")])
+        self.card["identity"] = "changed.json"
+        self.assertEqual(timeline.entries(self.root, [self.card]), ([], ["Album"]))
+        with self.assertRaises(ValueError):
+            timeline.inside(self.root, "../outside")
