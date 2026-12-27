@@ -19,9 +19,9 @@ from cryptography.hazmat.primitives.asymmetric import rsa
 
 IMAGE = "quay.io/keycloak/keycloak:26.8.4"
 HERD = os.environ.get("KEEPSAKES_HERD_LAB") == "1"
-PROVIDER = "https://keepsakes-id.test" if HERD else "https://localhost:19443"
+PROVIDER = "https://keepsakes-id.test" if HERD else "https://localhost:29443"
 ISSUER = PROVIDER + "/realms/keepsakes"
-ORIGIN = "https://keepsakes.test" if HERD else "https://127.0.0.1:19444"
+ORIGIN = "https://keepsakes.test" if HERD else "https://127.0.0.1:29444"
 CALLBACK = ORIGIN + "/auth/callback"
 CLIENT = "rehearsal"
 
@@ -89,7 +89,7 @@ def provider(root, *, interactive=False):
         tls.load_verify_locations(cafile=str(root / "tls.pem"))
     path = "/opt/keycloak/data/import"
     container = subprocess.check_output([
-        "docker", "run", "--rm", "-d", "-p", "127.0.0.1:19443:8443",
+        "docker", "run", "--rm", "-d", "-p", "127.0.0.1:19443:8443" if HERD else "127.0.0.1:29443:8443",
         "-v", f"{mount}:{path}:ro", "--log-driver=none", IMAGE, "start-dev",
         "--import-realm", "--http-enabled=false", "--hostname=" + PROVIDER,
         "--https-certificate-file=" + path + "/tls.pem",

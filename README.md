@@ -213,7 +213,7 @@ only. It does not test a real provider callback, MFA, HTTPS or provider logout.
 ## HTTPS identity integration test
 
 Run this optional test from the checkout with Docker running and loopback
-ports 19443 and 19444 free. It pulls the official Keycloak image if missing.
+ports 29443 and 29444 free. It pulls the official Keycloak image if missing.
 
 ```sh
 .venv/bin/python -m pip install -r requirements-lab.txt
@@ -266,3 +266,26 @@ These are development proxies. When the launcher stops, the proxy URLs can
 return 502 until restarted. Use `herd unproxy keepsakes` and
 `herd unproxy keepsakes-id` to remove these two proxies if retiring the lab.
 Do not expose the lab publicly or mount real collections.
+
+## Authenticated private catalog on Herd
+
+For an already enrolled local owner, Start-Herd-Library.command serves the
+existing library.toml and personal.sqlite3 under ~/InstanceKeepsakes through
+the same loopback viewers as the desktop homepage. Install requirements-lab.txt.
+Keep the viewers and enrolled identity service running. Pin the verified
+RSA public PEM of the enrolled realm in ~/InstanceKeepsakes/herd-issuer.pem.
+Never trust an arbitrary replacement realm or copy a private key into that file.
+The launcher checks the pinned key against the local issuer and refuses a mismatch.
+
+The real gateway listens on 127.0.0.1:19445. Switch the Herd proxy after
+starting it with `herd proxy keepsakes http://127.0.0.1:19445 --secure`.
+The identity proxy stays on 19443. The earlier 19444 route serves only
+the rehearsal. The old notebook URL returns to the library homepage after login.
+Do not switch back to the automated Herd test while using the enrolled realm.
+The direct integration suite uses separate ports.
+
+The local development identity service is temporary. Stopping the original
+interactive lab or Docker removes the enrollment, and a replacement needs
+new MFA enrollment and independent key verification. The two library interfaces
+share edits. Signing out of Herd leaves the separate localhost viewers accessible
+to local processes and users. Do not publish the local ports or the lab gateway.

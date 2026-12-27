@@ -117,7 +117,7 @@ def decorate(content):
 
 
 collections = {}
-if settings.cloud:
+if settings.cloud and not settings.herd:
     from cloud_view import Collection
     if not os.access(settings.data, os.W_OK):
         raise ValueError("Mount a writable data volume")
@@ -136,7 +136,7 @@ async def library():
         cards = read_catalog(CATALOG)
     except (ValueError, OSError, KeyError, TypeError, AttributeError):
         return PlainTextResponse("Check your local library.toml configuration.", status_code=503)
-    if settings.cloud:
+    if settings.cloud and not settings.herd:
         statuses = [card["port"] in collections for card in cards]
     else:
         statuses = await asyncio.gather(*(asyncio.to_thread(viewer_online, c["port"]) for c in cards))
@@ -204,7 +204,7 @@ async def view(port: int, path: str, request: Request):
             or any(part in {".", ".."} for part in path.split("/"))
             or not re.fullmatch(r"[\w./ -]*", path) or path.startswith("/")):
         return PlainTextResponse("Unknown collection or path", status_code=404)
-    if settings.cloud:
+    if settings.cloud and not settings.herd:
         if port not in collections:
             return Response(status_code=404)
         response = await asyncio.to_thread(collections[port].response, path, request, decorate)

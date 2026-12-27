@@ -4,7 +4,6 @@ import asyncio
 from contextlib import asynccontextmanager
 import os
 from pathlib import Path
-import secrets
 import tempfile
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -12,26 +11,15 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import jwt
 import uvicorn
-from authlib.integrations.httpx_client import AsyncOAuth2Client
+from oidc_gateway import COOKIE, create_gateway
 from bs4 import BeautifulSoup
-from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse, Response
 
 from identity_lab import CALLBACK, CLIENT, HERD, ISSUER, ORIGIN, provider
 from rehearsal import fixture
 
-COOKIE = "__Host-lab"
-FLOW = "__Host-flow"
-
-
 def require(condition, message):
     if not condition:
         raise RuntimeError(message)
-
-
-def oauth(tls):
-    return AsyncOAuth2Client(CLIENT, redirect_uri=CALLBACK, scope="openid email profile",
-                             code_challenge_method="S256", verify=tls, trust_env=False)
 
 
 async def gateway(root, metadata, tls):
@@ -43,82 +31,7 @@ async def gateway(root, metadata, tls):
     os.environ.update(APP_URL=ORIGIN, OIDC_ISSUER=ISSUER)
     from app import app as library, settings
 
-    edge = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
-    pending, sessions = {}, {}
-
-    @edge.middleware("http")
-    async def protect(request: Request, call_next):
-        if request.headers.get("host") != urlsplit(ORIGIN).netloc or (
-                request.method == "POST" and request.headers.get("origin") != ORIGIN):
-            return Response(status_code=403)
-        response = await call_next(request)
-        response.headers["Cache-Control"] = "private, no-store"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        return response
-
-    @edge.get("/auth/login")
-    async def login():
-        flow, verifier, nonce = secrets.token_urlsafe(), secrets.token_urlsafe(48), secrets.token_urlsafe()
-        async with oauth(tls) as client:
-            url, state = client.create_authorization_url(metadata["authorization_endpoint"],
-                                                         nonce=nonce, code_verifier=verifier)
-        pending[flow] = state, verifier, nonce, time.monotonic()+180
-        response = RedirectResponse(url, 303)
-        response.set_cookie(FLOW, flow, secure=True, httponly=True, samesite="lax", max_age=180)
-        return response
-
-    @edge.get("/auth/callback")
-    async def callback(request: Request):
-        flow = pending.pop(request.cookies.get(FLOW), None)
-        if not flow or flow[3] < time.monotonic() or request.query_params.get("state") != flow[0]:
-            return Response(status_code=400)
-        async with oauth(tls) as client:
-            result = await client.fetch_token(metadata["token_endpoint"], grant_type="authorization_code",
-                                              code=request.query_params["code"], code_verifier=flow[1])
-        token = result["id_token"]
-        claims = jwt.decode(token, public, algorithms=["RS256"], audience=CLIENT, issuer=ISSUER,
-                            options={"require": ["nonce", "exp", "sub", "iat"]})
-        require(claims["nonce"] == flow[2], "ID token nonce mismatch")
-        require(claims["email_verified"] is True, "Identity email was not verified")
-        if not settings.authorized("Bearer " + token):
-            return Response(status_code=403)
-        sid = secrets.token_urlsafe()
-        sessions[sid] = token
-        response = RedirectResponse("/", 303)
-        response.delete_cookie(FLOW, secure=True, httponly=True)
-        response.set_cookie(COOKIE, sid, secure=True, httponly=True, samesite="lax",
-                            max_age=max(0, int(claims["exp"]-time.time())))
-        return response
-
-    @edge.post("/auth/logout")
-    async def logout(request: Request):
-        token = sessions.pop(request.cookies.get(COOKIE), None)
-        if token:
-            async with httpx.AsyncClient(verify=tls, trust_env=False) as client:
-                result = await client.post(metadata["end_session_endpoint"],
-                                           data={"id_token_hint": token, "client_id": CLIENT})
-                require(result.is_success, "Provider logout failed")
-        response = Response(status_code=204)
-        response.delete_cookie(COOKIE, secure=True, httponly=True)
-        return response
-
-    @edge.api_route("/{path:path}", methods=["GET", "POST"])
-    async def forward(path: str, request: Request):
-        token = sessions.get(request.cookies.get(COOKIE))
-        if not token:
-            if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
-                return RedirectResponse("/auth/login", 303)
-            return Response(status_code=401)
-        headers = {"authorization": "Bearer " + token}
-        for name in ("content-type", "origin", "sec-fetch-site"):
-            if name in request.headers:
-                headers[name] = request.headers[name]
-        async with httpx.AsyncClient(transport=httpx.ASGITransport(app=library)) as client:
-            result = await client.request(request.method, ORIGIN + request.url.path, headers=headers,
-                                          content=await request.body())
-        return Response(result.content, result.status_code, headers=dict(result.headers))
-
-    return edge
+    return create_gateway(library, settings, metadata, tls)
 
 
 @asynccontextmanager
@@ -126,7 +39,7 @@ async def serve(root, metadata, tls):
     edge = await gateway(root, metadata, tls)
     certificates = {} if HERD else dict(ssl_keyfile=str(root / "tls.key"), ssl_certfile=str(root / "tls.pem"))
     server = uvicorn.Server(uvicorn.Config(
-        edge, host="127.0.0.1", port=19444, **certificates,
+        edge, host="127.0.0.1", port=19444 if HERD else 29444, **certificates,
         access_log=False, proxy_headers=False, log_level="warning"))
     task = asyncio.create_task(server.serve())
     try:

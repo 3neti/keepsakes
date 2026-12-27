@@ -15,10 +15,11 @@ def environment(path=BASE / ".env"):
 class Settings:
     def __init__(self, env):
         mode = env.get("KEEPSAKES_MODE", "local")
-        if mode not in {"local", "cloud"}:
+        if mode not in {"local", "cloud", "herd"}:
             raise ValueError("Invalid KEEPSAKES_MODE")
-        self.cloud = mode == "cloud"
-        if env.get("APP_ENV") == "production" and not self.cloud:
+        self.herd = mode == "herd"
+        self.cloud = mode in {"cloud", "herd"}
+        if env.get("APP_ENV") == "production" and mode != "cloud":
             raise ValueError("Production requires cloud mode")
         self.port = int(env.get("APP_PORT", 8080 if self.cloud else 8780))
         if not 1024 <= self.port <= 65535:
@@ -30,7 +31,7 @@ class Settings:
         self.data = directory if "KEEPSAKES_DATA_DIR" in env or self.cloud else self.catalog.parent
         if self.data.is_relative_to(BASE):
             raise ValueError("Private data must be outside the application")
-        self.bind = env.get("APP_BIND", "0.0.0.0") if self.cloud else "127.0.0.1"
+        self.bind = env.get("APP_BIND", "0.0.0.0") if mode == "cloud" else "127.0.0.1"
         if self.bind not in {"127.0.0.1", "0.0.0.0"}:
             raise ValueError("Invalid APP_BIND")
         self.origin = f"http://127.0.0.1:{self.port}"

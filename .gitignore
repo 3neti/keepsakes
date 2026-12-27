@@ -39,3 +39,7 @@
 !/tests/oidc_flow.py
 !/requirements-lab.txt
 !/Start-Herd.command
+!/herd_view.py
+!/oidc_gateway.py
+!/tests/test_herd.py
+!/Start-Herd-Library.command
