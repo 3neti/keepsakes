@@ -5,6 +5,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
+from stories import StoryEdit, stories
 from places import PlaceEdit, places, pin_id
 import timeline
 from people import PersonEdit, people
@@ -59,6 +60,24 @@ class BackupTests(unittest.TestCase):
         restored = albums(self.root, cards, AlbumEdit(action="show", album=album["id"]), folder)
         self.assertEqual(restored["name"], "Trip")
         self.assertEqual(restored["items"][0]["url"], "/view/8080/")
+
+    def test_story_restores_with_people_places_and_source(self):
+        cards = [dict(identity="sample", port=8100, title="Photos", search="site/search/index.json", url="/view/8100/")]
+        (self.root / "site").mkdir()
+        (self.root / "site/index.html").touch()
+        person = people(self.root, cards, PersonEdit(action="create", name="Alex"))
+        place = places(self.root, cards, PlaceEdit(action="create", name="Park"))
+        created = stories(self.root, cards, StoryEdit(action="create", name="A walk", port=8100,
+                          people=[person["id"]], place=place["id"], text="A sunny day", day="2020-02-29"))
+        archive, _ = backup(self.root, self.key)
+        folder = self.root / "restored-stories"
+        recover(archive, self.key, folder)
+        result = stories(self.root, cards, StoryEdit(action="show", story=created["id"]), folder)
+        entry = result["entries"][0]
+        self.assertEqual(result["people"][entry["people"][0]], "Alex")
+        self.assertEqual(result["places"][entry["place"]], "Park")
+        self.assertEqual((entry["text"], entry["day"], entry["page"]["url"]),
+                         ("A sunny day", "2020-02-29", "/view/8100/"))
 
     def test_places_restore_pin_and_manual_links(self):
         card = dict(identity="photos", port=8100, title="Photos", search="site/search/index.json",

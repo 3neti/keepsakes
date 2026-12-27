@@ -9,9 +9,9 @@
 #album-grid img { width:100%; height:180px; object-fit:contain; background:#edf1eb; border-radius:9px; margin-bottom:10px }
 #album-grid small { color:#975125; font-weight:600 }
 #album-grid h2 { font-size:24px; margin:6px 0 12px }
-.ks-place-btn,.ks-album-btn,.ks-album-name input { font:14px/1.4 system-ui; border-radius:9px; border:1px solid #bac9bb; background:#fffef9; color:#214e40; padding:8px 11px; cursor:pointer }
+.ks-story-btn,.ks-place-btn,.ks-album-btn,.ks-album-name input { font:14px/1.4 system-ui; border-radius:9px; border:1px solid #bac9bb; background:#fffef9; color:#214e40; padding:8px 11px; cursor:pointer }
 .ks-album-btn:disabled { opacity:.55; cursor:default }
-.ks-place-btn:enabled:hover,.ks-album-btn:enabled:hover,.ks-album-name button,#album-tools button:first-child { color:white; background:#214e40 }
+.ks-story-btn:enabled:hover,.ks-place-btn:enabled:hover,.ks-album-btn:enabled:hover,.ks-album-name button,#album-tools button:first-child { color:white; background:#214e40 }
 .ks-album-dialog { background:#fffef9; color:#214e40; border:none; border-radius:16px; width:min(440px,94vw); max-height:85vh; padding:24px; font:16px/1.5 system-ui; overflow-wrap:anywhere }
 .ks-album-dialog::backdrop { background:#0d2f2688 }
 .ks-album-dialog h2 { margin:0; font:normal 27px Georgia,serif }
@@ -74,3 +74,15 @@
 .atlas section h2 { display:flex; flex-wrap:wrap; align-items:center; gap:12px; overflow-wrap:anywhere }
 .atlas .map-controls label { min-width:0; max-width:100% }
 .ks-album-dialog .ks-place-btn { overflow-wrap:anywhere; margin-bottom:6px }
+#ks-stories { padding:44px 0; max-width:780px; overflow-wrap:anywhere }
+#ks-stories h1 { font-size:clamp(36px,5vw,60px) }
+#story-pages > * { display:block; background:#fffefa; border:1px solid var(--line); padding:clamp(16px,4vw,36px); border-radius:16px; margin-bottom:18px }
+#story-pages h2 { margin:0 0 14px; font-size:28px }
+#story-pages p { font:20px/1.65 Georgia,serif; white-space:pre-wrap }
+#story-pages img { display:block; max-height:350px; max-width:100%; margin:12px auto }
+#story-pages .ks-album-actions { margin-top:16px }
+#story-pages .ks-album-actions a { background:#edf1eb; border-radius:10px; padding:6px 12px; font-size:14px }
+.story-people { max-height:150px; overflow:auto; min-width:0; border:1px solid #bac9bb; border-radius:10px; margin-bottom:12px }
+.story-people label { display:flex; gap:8px; align-items:center; cursor:pointer }
+.story-people input { width:auto; flex:none; appearance:auto }
+.ks-album-dialog .ks-person-field[hidden] { display:none }

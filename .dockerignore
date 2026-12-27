@@ -49,3 +49,6 @@
 !places.py
 !static/places.js
 !templates/places.html
+!stories.py
+!static/stories.js
+!templates/stories.html

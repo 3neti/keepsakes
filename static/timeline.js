@@ -31,6 +31,7 @@
     window.KeepsakeAlbums?.button(actions, page);
     window.KeepsakePeople?.button(actions, page);
     window.KeepsakePlaces?.button(actions, page);
+    window.KeepsakeStories?.button(actions, {...page,day:item.date.slice(0,10)});
     if (item.thumb) {
       const img = add(link, 'img');
       img.loading = 'lazy';

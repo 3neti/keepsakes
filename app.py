@@ -24,6 +24,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from fastapi import Response
 from personal import Edit, personal
 from albums import AlbumEdit, albums
+from stories import StoryEdit, stories
 from places import PlaceEdit, places, pin_id
 from people import PersonEdit, birthdays, people
 from settings import Settings, environment
@@ -166,6 +167,7 @@ def decorate(content, display=None):
     assets += (b'<link rel="stylesheet" href="/static/personal.css">'
                b'<link rel="stylesheet" href="/static/albums.css">'
                b'<script defer src="/static/albums.js"></script>'
+               b'<script defer src="/static/stories.js"></script>'
                b'<script defer src="/static/places.js"></script>'
                b'<script defer src="/static/people.js"></script>'
                b'<script defer src="/static/personal.js"></script>')
@@ -317,6 +319,12 @@ async def place_directory():
     return templates.get_template("places.html").render()
 
 
+@app.get("/stories", response_class=HTMLResponse)
+async def story_directory():
+    return templates.get_template("stories.html").render()
+
+
+@app.post("/stories")
 @app.post("/places")
 @app.post("/people")
 @app.post("/albums")
@@ -326,7 +334,8 @@ async def annotations(request: Request):
             or request.headers.get("content-type", "").split(";")[0] != "application/json"):
         return PlainTextResponse("Invalid origin or format", status_code=403)
     try:
-        model, handler = {"/places": (PlaceEdit, places), "/people": (PersonEdit, people), "/albums": (AlbumEdit, albums),
+        model, handler = {"/stories": (StoryEdit, stories),
+                          "/places": (PlaceEdit, places), "/people": (PersonEdit, people), "/albums": (AlbumEdit, albums),
                           "/personal": (Edit, personal)}[request.scope["path"]]
         edit = model.model_validate_json(await request.body())
     except ValueError:

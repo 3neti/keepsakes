@@ -182,6 +182,32 @@ search="site/search/search_index.json"
         for query in ("month=0", "month=13", "month=2&day=30", "month=4&day=31", "day=0"):
             self.assertEqual((await self.client.get("/calendar?" + query)).status_code, 400)
 
+    async def test_story_order_edits_and_unavailable_references(self):
+        async def change(action, expected=200, **values):
+            response = await self.client.post("/stories", json=dict(action=action, **values))
+            self.assertEqual(response.status_code, expected, response.text)
+            return response.json()
+        person = await self.person("create", name="Alex")
+        await change("create", 404, name="Invalid", port=8101, path="../outside")
+        self.assertEqual(await change("list"), [])
+        story = await change("create", name="Summer", port=8101, people=[person["id"]])
+        key = dict(story=story["id"], version=story["version"])
+        await change("add", 400, **key, text="Invalid", day="2023-02-29")
+        await change("add", 409, **key, text="Invalid", place="unknown")
+        first = await change("add", **key, day="2024-01-02", text="Later")
+        await change("delete", 409, **key)
+        second = await change("add", story=story["id"], version=first["version"], day="2024-01-01", text="Earlier")
+        await self.person("delete", person=person["id"], version=person["version"])
+        self.catalog.write_text(self.catalog.read_text().replace("8101.json","changed.json"))
+        result = await change("show", story=story["id"])
+        self.assertEqual([item["text"] for item in result["entries"]], ["Earlier", "Later", ""])
+        self.assertFalse(result["people"])
+        self.assertEqual(result["entries"][-1]["page"]["url"], "")
+        other = await change("create", name="Other")
+        await change("remove", 404, story=other["id"], version=other["version"], entry=result["entries"][0]["id"])
+        await change("delete", story=story["id"], version=second["version"])
+        self.assertEqual((self.root / "site/index.html").read_text(), "original")
+
     async def test_places_manual_links_and_conflicts(self):
         async def change(action, expected=200, **values):
             response = await self.client.post("/places", json=dict(action=action, **values))

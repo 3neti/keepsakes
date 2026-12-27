@@ -138,6 +138,7 @@
         const [, , port, ...parts] = item.url.split('/');
         window.KeepsakePeople?.button(row, {port:Number(port),path:parts.join('/'),title:item.title});
         window.KeepsakePlaces?.button(row, {port:Number(port),path:parts.join('/'),title:item.title});
+        window.KeepsakeStories?.button(row, {port:Number(port),path:parts.join('/'),title:item.title});
       }
       async function change(action) {
         await api(action,{...key,member:item.id});
