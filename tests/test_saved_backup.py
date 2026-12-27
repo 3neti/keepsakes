@@ -5,6 +5,7 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
+from albums import albums, AlbumEdit
 from personal import Edit, personal
 from saved_backup import backup, recover
 
@@ -42,6 +43,19 @@ class BackupTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             recover(second, self.key, self.root / "broken")
         self.assertFalse((self.root / "broken").exists())
+
+    def test_album_only_snapshot_restores_membership(self):
+        cards = [dict(identity="demo", port=8080, title="Demo", search="site/search/index.json", url="/view/8080/")]
+        (self.root / "site").mkdir()
+        (self.root / "site/index.html").touch()
+        album = albums(self.root, cards, AlbumEdit(action="create", name="Trip", port=8080))
+        archive, count = backup(self.root, self.key)
+        self.assertEqual(count, 0)
+        folder = self.root / "recovered-albums"
+        recover(archive, self.key, folder)
+        restored = albums(self.root, cards, AlbumEdit(action="show", album=album["id"]), folder)
+        self.assertEqual(restored["name"], "Trip")
+        self.assertEqual(restored["items"][0]["url"], "/view/8080/")
 
     def test_missing_database_does_not_create_one(self):
         with self.assertRaises(sqlite3.OperationalError):

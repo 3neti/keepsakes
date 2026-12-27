@@ -1,0 +1,27 @@
+#ks-albums { padding-block:48px; overflow-wrap:anywhere }
+#ks-albums h1 { font-size:clamp(36px,5vw,60px) }
+#album-status { color:var(--muted); max-width:65ch }
+#album-tools,.ks-album-actions,.ks-album-name { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+#album-tools { margin:20px 0 }
+#album-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr)); gap:16px }
+#album-grid section { display:flex; flex-direction:column; padding:16px; background:#fffef9; border:1px solid var(--line); border-radius:14px }
+#album-grid section > :first-child { flex:1; display:block }
+#album-grid img { width:100%; height:180px; object-fit:contain; background:#edf1eb; border-radius:9px; margin-bottom:10px }
+#album-grid small { color:#975125; font-weight:600 }
+#album-grid h2 { font-size:24px; margin:6px 0 12px }
+.ks-album-btn,.ks-album-name input { font:14px/1.4 system-ui; border-radius:9px; border:1px solid #bac9bb; background:#fffef9; color:#214e40; padding:8px 11px; cursor:pointer }
+.ks-album-btn:disabled { opacity:.55; cursor:default }
+.ks-album-btn:enabled:hover,.ks-album-name button,#album-tools button:first-child { color:white; background:#214e40 }
+.ks-album-dialog { background:#fffef9; color:#214e40; border:none; border-radius:16px; width:min(440px,94vw); max-height:85vh; padding:24px; font:16px/1.5 system-ui; overflow-wrap:anywhere }
+.ks-album-dialog::backdrop { background:#0d2f2688 }
+.ks-album-dialog h2 { margin:0; font:normal 27px Georgia,serif }
+.ks-album-dialog > button:last-child { margin-top:16px; position:static }
+.ks-album-dialog .ks-album-choices { display:grid; gap:6px; margin-bottom:14px }
+.ks-album-choices button { text-align:left; overflow-wrap:anywhere }
+.ks-album-name input { flex:1 1 150px; min-width:0; max-width:100%; cursor:text }
+.ks-album-name input:focus { outline:2px solid #975125 }
+.moment-card { display:flex; flex-direction:column; min-width:0; background:#fffefa; border-radius:14px; border:1px solid var(--line) }
+.moment-card .moment { flex:1; border-color:transparent }
+.moment-card .ks-album-btn { align-self:end; margin:0 12px 10px; padding:5px 10px }
+.ks-album-dialog .ks-album-btn { float:none }
+.ks-album-choices a { color:#214e40; padding:9px; border-radius:9px; background:#edf4ec }

@@ -20,8 +20,13 @@
   }
 
   function entry(list, item) {
-    const link = add(list, 'a', '', 'moment');
+    const card = add(list, 'div', '', 'moment-card');
+    const link = add(card, 'a', '', 'moment');
     link.href = item.url;
+    window.KeepsakeAlbums?.button(card, {
+      port:item.port, path:item.url.split('/').slice(3).join('/'),
+      title:[item.title, item.date.slice(0,10)].filter(Boolean).join(' · ')
+    });
     if (item.thumb) {
       const img = add(link, 'img');
       img.loading = 'lazy';

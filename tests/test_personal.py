@@ -5,6 +5,7 @@ from unittest.mock import patch
 
 import httpx
 import app
+import timeline
 
 
 class PersonalTests(unittest.IsolatedAsyncioTestCase):
@@ -60,3 +61,67 @@ search="site/search/search_index.json"
         self.catalog.write_text(self.catalog.read_text().replace("port=8101", "port=8103"))
         self.assertEqual((await self.post("read", port=8103)).json()["note"], "memo")
         self.assertIn("Saved pages", (await self.client.get("/saved")).text)
+
+    async def album(self, action, expected=200, **values):
+        response = await self.client.post("/albums", json=dict(action=action, **values))
+        self.assertEqual(response.status_code, expected, response.text)
+        return response.json() if expected == 200 else None
+
+    async def test_cross_archive_albums(self):
+        saved = (await self.post(note="Keep this", favorite=True)).json()
+        first = await self.album("create", name=" First ", port=8101, title="One")
+        second = await self.album("create", name="Other", port=8101)
+        await self.album("create", expected=409, name="fIrSt")
+        album = first["id"]
+        key = dict(album=album, version=first["version"])
+        new = await self.album("add", **key, port=8102, title="Two")
+        await self.album("delete", expected=409, **key)
+        double = await self.album("add", album=album, version=new["version"], port=8101, path="index.html")
+        entries = await self.album("list", port=8101)
+        self.assertEqual([(i["count"], i["included"]) for i in entries], [(2, 1), (1, 1)])
+        result = await self.album("show", album=album)
+        self.assertEqual([i["title"] for i in result["items"]], ["One", "Two"])
+        member = result["items"][1]["id"]
+        moved = await self.album("earlier", album=album, version=double["version"], member=member)
+        self.assertEqual((await self.album("show", album=album))["items"][0]["title"], "Two")
+        renamed = await self.album("rename", album=album, version=moved["version"], name="Trip")
+        removed = await self.album("remove", album=album, version=renamed["version"], member=member)
+        self.assertEqual(len((await self.album("show", album=album))["items"]), 1)
+        await self.album("delete", album=album, version=removed["version"])
+        await self.album("show", expected=404, album=album)
+        self.assertEqual((await self.album("list"))[0]["id"], second["id"])
+        self.assertEqual((await self.post("read")).json(), saved)
+        self.assertEqual((self.root / "site/index.html").read_text(), "original")
+
+    async def test_album_boundaries_and_reassigned_port(self):
+        for path in ("../index.html", "https://example.org", "absent/"):
+            await self.album("create", expected=404, name="Unsafe", port=8101, path=path)
+        await self.album("create", expected=400, name="   ")
+        result = await self.album("create", name="Trip", port=8101)
+        self.catalog.write_text(self.catalog.read_text().replace("port=8101", "port=8103"))
+        shown = await self.album("show", album=result["id"])
+        self.assertEqual(shown["items"][0]["url"], "/view/8103/")
+        self.catalog.write_text("collection=[]")
+        shown = await self.album("show", album=result["id"])
+        self.assertEqual(shown["items"][0]["url"], "")
+        self.client.headers["Origin"] = "https://example.org"
+        await self.album("delete", expected=403, album=result["id"], version=result["version"])
+
+    async def test_album_cover_follows_first_preview_and_order(self):
+        self.catalog.write_text(self.catalog.read_text().replace('label=""',
+            'label=""\ntimeline={kind="album",source="sample.json"}'))
+        for i, card in enumerate(app.read_catalog(self.catalog), 1):
+            ref = f"{i:012x}"
+            page = self.root / "site" / "item" / ref
+            page.mkdir(parents=True)
+            (page / "index.html").touch()
+            timeline.save(self.root, card, [dict(date="", basis="Undated", title="Photo",
+                path=f"item/{ref}/", image=f"thumbs/{ref}.jpg", status="")])
+        result = await self.album("create", name="Trip", port=8101, path="item/000000000001/")
+        key = result["id"]
+        result = await self.album("add", album=key, version=result["version"],
+                                  port=8102, path="item/000000000002/")
+        self.assertEqual((await self.album("list"))[0]["thumb"], "/view/8101/thumbs/000000000001.jpg")
+        second = (await self.album("show", album=key))["items"][1]
+        await self.album("earlier", album=key, member=second["id"], version=result["version"])
+        self.assertEqual((await self.album("list"))[0]["thumb"], second["thumb"])

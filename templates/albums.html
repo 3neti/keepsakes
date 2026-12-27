@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="/static/albums.css">
+<script src="/static/albums.js" defer></script>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Albums · {{ app_name }}</title>
+<link rel="stylesheet" href="/static/library.css">
+
+{% if cloud %}<script src="/static/session.js" defer></script>{% endif %}
+</head>
+<body>
+<header><div class="wrap bar">
+  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>{{ app_name }}</a>
+  <a href="/timeline">Timeline</a>
+  <a href="/">All collections</a>
+  <a href="/saved">★ Saved</a>
+</div></header>
+<main class="wrap" id="ks-albums">
+  <p class="eyebrow">Personal library</p>
+  <h1>Albums</h1>
+  <p id="album-status" role="status">Loading albums…</p>
+  <div id="album-tools"></div>
+  <div id="album-grid"></div>
+</main>
+</body></html>

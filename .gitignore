@@ -69,3 +69,8 @@
 !/templates/timeline.html
 !/static/timeline.js
 !/tests/test_timeline.py
+!/albums.py
+!/templates/albums.html
+!/static/albums.js
+!/static/albums.css
+!/tests/albums.cjs

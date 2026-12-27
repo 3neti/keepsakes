@@ -118,6 +118,7 @@
       });
     }
     if (display && !display.widgets.includes('saved')) return;
+    window.KeepsakeAlbums?.button(bar, {...key, title});
     add(bar, 'a', 'Saved', {href: '/saved'});
     const buttons = add(bar, 'div', '', {className: 'ks-row'});
     function draw(state) {
@@ -171,6 +172,7 @@
         for (const label of item.tags) {
           add(row, 'button', '#' + label, {onclick: () => { tag.value = label.toLowerCase(); draw(); }});
         }
+        if (item.port) window.KeepsakeAlbums?.button(row, item);
         if (item.port) controls(row, item, result => {
           items = items.filter(i => i !== item);
           if (result.version) items.unshift(result);

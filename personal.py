@@ -4,7 +4,7 @@ import os
 import re
 import sqlite3
 import uuid
-from contextlib import closing
+from contextlib import closing, contextmanager
 from typing import Literal
 
 from fastapi import HTTPException
@@ -37,14 +37,11 @@ def page_key(root, card, path):
     return card["identity"], path
 
 
-def personal(root, cards, edit, data=None):
+@contextmanager
+def database(root, data):
     root = root.resolve()
     if root.is_relative_to(os.path.dirname(os.path.realpath(__file__))):
         raise HTTPException(503)
-    catalog = {c["identity"]: c for c in cards}
-    if edit.action != "list":
-        card = next((c for c in cards if c["port"] == edit.port), None)
-        key = page_key(root, card, edit.path)
     file = (data or root) / "personal.sqlite3"
     fd = os.open(file, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
@@ -57,6 +54,16 @@ def personal(root, cards, edit, data=None):
             collection TEXT, path TEXT, title TEXT, favorite INTEGER,
             note TEXT, tags TEXT, version TEXT, PRIMARY KEY(collection,path))""")
 
+        yield db
+
+
+def personal(root, cards, edit, data=None):
+    root = root.resolve()
+    catalog = {c["identity"]: c for c in cards}
+    if edit.action != "list":
+        card = next((c for c in cards if c["port"] == edit.port), None)
+        key = page_key(root, card, edit.path)
+    with database(root, data) as db:
         def display(row):
             item = dict(row)
             source = catalog.get(item.pop("collection"))

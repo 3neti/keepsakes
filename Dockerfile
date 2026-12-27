@@ -6,13 +6,13 @@ RUN pip install --no-cache-dir -r requirements-cloud.txt
 
 FROM deps
 ENV APP_ENV=production PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 KEEPSAKES_MODE=cloud APP_PORT=8080 KEEPSAKES_DATA_DIR=/data
-COPY app.py timeline.py settings.py personal.py library_search.py cloud_view.py saved_backup.py saved_sync.py backup_worker.py ./
+COPY app.py albums.py timeline.py settings.py personal.py library_search.py cloud_view.py saved_backup.py saved_sync.py backup_worker.py ./
 COPY static/photoswipe/ static/photoswipe/
 COPY static/justified-layout/ static/justified-layout/
 COPY static/album.js static/journal.js static/
 COPY static/gallery.js static/gallery.css static/
-COPY static/timeline.js static/library.css static/library.js static/covers.svg static/session.js static/personal.css static/personal.js static/
-COPY templates/timeline.html templates/library.html templates/saved.html templates/
+COPY static/albums.js static/albums.css static/timeline.js static/library.css static/library.js static/covers.svg static/session.js static/personal.css static/personal.js static/
+COPY templates/albums.html templates/timeline.html templates/library.html templates/saved.html templates/
 RUN useradd --uid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin keepsakes && chmod -R a+rX /app
 USER 10001:10001
 EXPOSE 8080

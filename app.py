@@ -20,6 +20,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from fastapi import Response
 from personal import Edit, personal
+from albums import AlbumEdit, albums
 from settings import Settings, environment
 from library_search import LibrarySearch
 import timeline
@@ -158,6 +159,8 @@ def decorate(content, display=None):
     config = escape(json.dumps(display, ensure_ascii=True))
     assets = f'<meta name="ks-presentation" content="{config}">'.encode()
     assets += (b'<link rel="stylesheet" href="/static/personal.css">'
+               b'<link rel="stylesheet" href="/static/albums.css">'
+               b'<script defer src="/static/albums.js"></script>'
                b'<script defer src="/static/personal.js"></script>')
     if "lightbox" in display["widgets"]:
         assets += b'<link rel="stylesheet" href="/static/photoswipe/photoswipe.css">'
@@ -218,18 +221,25 @@ async def saved():
     return templates.get_template("saved.html").render()
 
 
+@app.get("/albums", response_class=HTMLResponse)
+async def album_page():
+    return templates.get_template("albums.html").render()
+
+
+@app.post("/albums")
 @app.post("/personal")
 async def annotations(request: Request):
     if (request.headers.get("origin") != settings.origin
             or request.headers.get("content-type", "").split(";")[0] != "application/json"):
         return PlainTextResponse("Invalid origin or format", status_code=403)
     try:
-        edit = Edit.model_validate_json(await request.body())
+        model, handler = (AlbumEdit, albums) if request.url.path == "/albums" else (Edit, personal)
+        edit = model.model_validate_json(await request.body())
     except ValueError:
         return PlainTextResponse("Invalid edit", status_code=400)
     try:
         cards = read_catalog(CATALOG, counts=False)
-        return await asyncio.to_thread(personal, CATALOG.parent, cards, edit,
+        return await asyncio.to_thread(handler, CATALOG.parent, cards, edit,
                                        settings.data)
     except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
         return PlainTextResponse("Saved pages unavailable", status_code=503)

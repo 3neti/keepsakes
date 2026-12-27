@@ -1,0 +1,103 @@
+// A disposable library with no real archives, credentials or remote requests.
+const {chromium} = require('playwright');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+const fs = require('node:fs'), path = require('node:path'), os = require('node:os');
+const assert = require('node:assert/strict');
+const root = fs.mkdtempSync(path.join(os.tmpdir(),'album-test-'));
+const fixture = `
+import os, socket, asyncio
+from pathlib import Path
+import uvicorn
+root=Path(os.environ["KEEPSAKES_DATA_DIR"])
+sock=socket.socket()
+sock.bind(("127.0.0.1",0))
+port=sock.getsockname()[1]
+os.environ.update(APP_PORT=str(port),KEEPSAKES_MODE="local",APP_ENV="test")
+import app,timeline
+from personal import personal,Edit
+catalog = []
+for i in (1,2):
+    ref=f"item/{i:012x}/"
+    folder=root/"site"/ref
+    folder.mkdir(parents=True)
+    (folder/"index.html").touch()
+    catalog.append(f"""[[collection]]
+port={9000+i}
+index="{i}.json"
+title="Collection {i}"
+description=""
+label="Album"
+search="site/search/search_index.json"
+timeline={{kind="album",source="sample.json"}}
+""")
+app.CATALOG.write_text(chr(10).join(catalog))
+cards=app.read_catalog(app.CATALOG)
+for i,card in enumerate(cards,1):
+    timeline.save(root,card,[dict(date=f"2025-01-0{i}T13:00:00", basis="Camera",
+        title=f"Page {i}",path=f"item/{i:012x}/",image="",status="")])
+personal(root,cards,Edit(port=9001,path="item/000000000001/",title="Saved one",action="save",favorite=True))
+async def run():
+    server=uvicorn.Server(uvicorn.Config(app.app, log_level="error"))
+    task=asyncio.create_task(server.serve(sockets=[sock]))
+    while not server.started and not task.done():
+        await asyncio.sleep(.02)
+    if server.started:
+        print(port,flush=True)
+    await task
+asyncio.run(run())
+`;
+async function check(browser,base,width) {
+  const page=await browser.newPage({viewport:{width,height:840}});
+  page.setDefaultTimeout(4000);
+  const errors=[];
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+  const click=name=>page.getByRole('button',{name,exact:true}).click();
+  const dialog=page.locator('dialog');
+  await page.goto(base+'/timeline');
+  await page.locator('.moment-card button').first().click();
+  await dialog.locator('input').fill('Travel');
+  await click('Create and add');
+  await click('Done');
+  await page.goto(base+'/saved');
+  await page.locator('#ks-results .ks-album-btn').click();
+  await click('Travel · 1');
+  await dialog.locator('a').click();
+  await page.locator('#album-grid section').nth(1).waitFor();
+  assert.equal(await page.locator('#album-grid small').first().textContent(),'Collection 2');
+  await page.locator('#album-grid button:enabled').first().click();
+  await page.locator('#album-grid section:first-child small').filter({hasText:'Collection 1'}).waitFor();
+  await click('Rename');
+  await dialog.locator('input').fill('Trip');
+  await dialog.getByRole('button',{name:'Rename'}).click();
+  await page.locator('h1').filter({hasText:'Trip'}).waitFor();
+  await page.reload();
+  await page.locator('#album-grid section').nth(1).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await page.getByRole('button',{name:'Remove'}).first().click();
+  await dialog.getByRole('button',{name:'Remove'}).click();
+  await page.getByText('1 page',{exact:true}).waitFor();
+  await click('Delete album');
+  await dialog.getByRole('button',{name:'Delete album'}).click();
+  await page.getByRole('button',{name:'New album'}).waitFor();
+  assert.equal(await page.locator('#album-grid section').count(),0);
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log('Album checks passed',width);
+}
+(async()=>{
+  const server=spawn('.venv/bin/python',['-c',fixture],{env:{...process.env,KEEPSAKES_DATA_DIR:root,
+    KEEPSAKES_CATALOG:path.join(root,'library.toml')},stdio:['ignore','pipe','inherit']});
+  let browser;
+  try {
+    const [port]=await once(server.stdout,'data');
+    browser=await chromium.launch();
+    for (const width of [1280,320]) await check(browser,'http://127.0.0.1:'+String(port).trim(),width);
+  } finally {
+    if (browser) await browser.close();
+    server.kill();
+    if (server.exitCode===null) await once(server,'exit');
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+})().catch(e=>{console.error(e);process.exitCode=1;});

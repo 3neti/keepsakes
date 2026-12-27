@@ -478,3 +478,27 @@ does not calculate totals. Filters and the displayed entry count are retained
 in the URL fragment for return navigation. Source references, archive page
 links and thumbnail paths are private. Original filenames, contact numbers,
 coordinates and payout details are omitted from the timeline index.
+
+## Curated albums
+
+Open Albums to create a named collection, or choose + Album on the Timeline,
+Saved, or an archive page with the saved widget enabled. On an archive page
+the button adds the current page. To collect one photo from a gallery,
+open its item page first. A claim or voucher link retains its full context.
+Pages can appear in multiple albums and only once per album.
+
+Use Earlier and Later to arrange pages. The first item with a timeline
+thumbnail provides the cover. Entries without previews remain browsable
+as links. A missing source is marked unavailable. Keep catalog identities
+and page paths stable when rebuilding archives.
+
+Album names, page titles, ordering and references are stored in the private
+personal.sqlite3 database shared with Saved. Anyone with library access can
+edit them. Existing encrypted Saved snapshots include the album tables
+when present. The saved-page count excludes album memberships. Back up
+the underlying archives separately. Deleting an album removes only its
+membership records and name. It leaves archive files and annotations intact.
+
+Run node tests/albums.cjs from the repository root with Playwright on the
+module path and the Python virtual environment installed. The test uses a
+temporary catalog, database and loopback server.

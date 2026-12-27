@@ -32,3 +32,7 @@
 !timeline.py
 !templates/timeline.html
 !static/timeline.js
+!albums.py
+!templates/albums.html
+!static/albums.js
+!static/albums.css
