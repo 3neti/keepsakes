@@ -14,6 +14,7 @@
       if (detail === 'Already linked') throw Error('This page is already linked.');
       throw Error('The profile changed in another tab. Refresh before editing.');
     }
+    if (reply.status === 400 && action === 'biography') throw Error('Enter a valid birthday in the past or today.');
     if (!reply.ok) throw Error('Person or page unavailable. Refresh and try again.');
     return reply.json();
   }
@@ -132,6 +133,7 @@
       personFields,async values => {location.hash = (await api('create',values)).id;}));
     for (const person of people) {
       const card = add(grid,'a','',{href:'#'+person.id});
+      if (person.thumb) add(card,'img','',{src:person.thumb,alt:'',loading:'lazy'});
       add(card,'h2',person.name);
       if (person.detail) add(card,'p',person.detail);
       add(card,'small',person.count + (person.count === 1 ? ' linked page' : ' linked pages'));
@@ -150,6 +152,36 @@
     control(tools,'Delete person',()=>form('Delete this profile?',
       'Remove '+person.name+' and all their links and context notes? Archives, albums and Saved pages will stay intact.',
       'Delete profile',null,async ()=>{await api('delete',key);location.hash = '';}));
+    const bio = person.biography;
+    const panel = add(tools,'section','',{className:'profile-bio'});
+    const portrait = person.links.find(item=>item.id===bio.portrait);
+    if (portrait?.thumb) {
+      const source = add(panel,'a','',{href:portrait.url});
+      add(source,'img','',{src:portrait.thumb,alt:'Open '+portrait.title});
+    }
+    const text = add(panel,'div');
+    if (bio.relationship) add(text,'strong',bio.relationship);
+    if (bio.birthday) {
+      const birthday = new Intl.DateTimeFormat('en',{dateStyle:'long',timeZone:'UTC'});
+      add(text,'p','Birthday · '+birthday.format(new Date(bio.birthday+'T00:00:00Z')));
+    }
+    if (bio.memories) add(text,'p',bio.memories);
+    if (!portrait) add(text,'small','Choose a profile photo from a linked memory with a preview.');
+    else if (!portrait.thumb) add(text,'small','Profile photo unavailable.');
+    const actions = add(text,'div','',{className:'ks-album-actions'});
+    control(actions,'Edit biography',()=>form('Edit biography','Optional. Visible to everyone with access to this library.',
+      'Save biography',body=>{
+        const relationship = field(body,'Relationship',bio.relationship || '',120);
+        const birthday = field(body,'Birthday',bio.birthday || '',10);
+        birthday.type = 'date';
+        const memories = field(body,'Personal recollections',bio.memories || '',4000,'textarea');
+        memories.rows = 6;
+        return ()=>{
+          if (!birthday.reportValidity()) throw Error('Complete the birthday or clear the field.');
+          return {relationship:relationship.value,birthday:birthday.value,memories:memories.value};
+        };
+      },values=>change('biography',values)));
+    if (portrait) control(actions,'Clear profile photo',()=>change('portrait',{link:''}));
     if (!count) return;
     function entry(item) {
       const card = add(grid,'section');
@@ -161,6 +193,8 @@
       if (!item.url) add(link,'p','Source page unavailable');
       if (item.note) add(card,'p',item.note);
       const row = add(card,'div','',{className:'ks-album-actions'});
+      if (item.thumb && portrait !== item) control(row,'Use as profile photo',()=>change('portrait',{link:item.id}));
+      if (portrait === item) add(row,'small','Profile photo');
       control(row,'Edit link',()=>form('Edit link',item.title,'Save link',body=>roleFields(body,item),
         values=>change('change',{link:item.id,...values})));
       control(row,'Unlink',()=>form('Unlink this page?',item.title+' and its source will remain. The link note will be removed.',

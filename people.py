@@ -1,4 +1,5 @@
 """Owner-curated identities and explicit, contextual page associations."""
+from datetime import date
 import sqlite3
 import uuid
 from typing import Literal
@@ -12,7 +13,10 @@ import timeline
 
 class PersonEdit(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    action: Literal["list", "show", "create", "edit", "delete", "link", "change", "unlink"]
+    action: Literal["list", "show", "create", "edit", "delete", "link", "change", "unlink", "biography", "portrait"]
+    birthday: str = Field(default="", max_length=10)
+    relationship: str = Field(default="", max_length=120)
+    memories: str = Field(default="", max_length=4000)
     person: str = Field(default="", max_length=32)
     version: str = Field(default="", max_length=32)
     name: str = Field(default="", max_length=100)
@@ -42,13 +46,26 @@ def people(root, cards, edit, data=None):
             id TEXT PRIMARY KEY, person TEXT NOT NULL REFERENCES people(id) ON DELETE CASCADE,
             collection TEXT NOT NULL, path TEXT NOT NULL, title TEXT NOT NULL,
             role TEXT NOT NULL, note TEXT NOT NULL, UNIQUE(person,collection,path))""")
+        db.execute("""CREATE TABLE IF NOT EXISTS biographies (
+            person TEXT PRIMARY KEY REFERENCES people(id) ON DELETE CASCADE,
+            birthday TEXT NOT NULL DEFAULT '', relationship TEXT NOT NULL DEFAULT '',
+            memories TEXT NOT NULL DEFAULT '', portrait TEXT REFERENCES person_links(id) ON DELETE SET NULL)""")
         db.execute("BEGIN" if action in {"list", "show"} else "BEGIN IMMEDIATE")
         if action == "list":
-            return [dict(row) for row in db.execute("""
+            profiles = [dict(row) for row in db.execute("""
                 SELECT p.id,p.name,p.detail,p.version,count(l.id) AS count,
                     max(CASE WHEN l.collection=? AND l.path=? THEN l.role END) AS linked
                 FROM people p LEFT JOIN person_links l ON p.id=l.person
                 GROUP BY p.id ORDER BY p.sort_name,p.sort_detail""", page or (None, None))]
+            if not page:
+                portraits = db.execute("""SELECT l.* FROM person_links l JOIN biographies b
+                                          ON b.portrait=l.id AND b.person=l.person""").fetchall()
+                db.commit()
+                previews = {row["person"]: item["thumb"] for row, item in
+                            zip(portraits, describe(root, cards, portraits))}
+                for profile in profiles:
+                    profile["thumb"] = previews.get(profile["id"], "")
+            return profiles
         person = edit.person
         version = uuid.uuid4().hex
         if action != "create":
@@ -58,10 +75,33 @@ def people(root, cards, edit, data=None):
             if action == "show":
                 links = db.execute("SELECT * FROM person_links WHERE person=? ORDER BY rowid DESC",
                                    (person,)).fetchall()
+                bio = db.execute("SELECT birthday,relationship,memories,portrait FROM biographies WHERE person=?",
+                                 (person,)).fetchone()
                 db.commit()
-                return dict(row, links=describe(root, cards, links))
+                return dict(row, biography=dict(bio) if bio else {}, links=describe(root, cards, links))
             if row["version"] != edit.version:
                 raise HTTPException(409, "Stale profile")
+        if action == "biography":
+            if edit.birthday:
+                try:
+                    birthday = date.fromisoformat(edit.birthday)
+                except ValueError:
+                    raise HTTPException(400, "Invalid birthday")
+                if birthday.isoformat() != edit.birthday or birthday > date.today():
+                    raise HTTPException(400, "Invalid birthday")
+            db.execute("""INSERT INTO biographies(person,birthday,relationship,memories) VALUES (?,?,?,?)
+                          ON CONFLICT(person) DO UPDATE SET birthday=excluded.birthday,
+                          relationship=excluded.relationship,memories=excluded.memories""",
+                       (person, edit.birthday, edit.relationship.strip(), edit.memories.strip()))
+        if action == "portrait":
+            if edit.link:
+                source = db.execute("SELECT * FROM person_links WHERE person=? AND id=?",
+                                    (person, edit.link)).fetchone()
+                if not source or not describe(root, cards, [source])[0]["thumb"]:
+                    raise HTTPException(404)
+            db.execute("""INSERT INTO biographies(person,portrait) VALUES (?,?)
+                          ON CONFLICT(person) DO UPDATE SET portrait=excluded.portrait""",
+                       (person, edit.link or None))
         if action == "delete":
             db.execute("DELETE FROM people WHERE id=?", (person,))
             return {"deleted": True}

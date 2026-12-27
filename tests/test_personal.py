@@ -148,6 +148,10 @@ search="site/search/search_index.json"
         self.assertEqual([l["url"] for l in profile["links"]], ["/view/8102/", "/view/8101/"])
         self.assertEqual(profile["links"][1]["note"], "On the left")
         link = profile["links"][0]["id"]
+        await self.person("portrait", person=second["id"], version=second["version"], link=link, expected=404)
+        for birthday in ("2023-02-29", "9999-01-01", "20000101"):
+            await self.person("biography", person=second["id"], version=second["version"],
+                              birthday=birthday, expected=400)
         await self.person("unlink", person=second["id"], version=second["version"], link=link, expected=404)
         result = await self.person("change", person=first["id"], link=link, version=result["version"],
                                    role="Issuer", note="Correction")

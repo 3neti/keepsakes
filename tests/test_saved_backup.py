@@ -64,11 +64,15 @@ class BackupTests(unittest.TestCase):
         (self.root / "site/index.html").touch()
         result = people(self.root, cards, PersonEdit(action="create", name="Alex", port=8100,
                                                      role="Pictured", note="At the park"))
+        people(self.root, cards, PersonEdit(action="biography", person=result["id"], version=result["version"],
+                                            birthday="2000-02-29", relationship="Friend", memories="A walk"))
         archive, _ = backup(self.root, self.key)
         folder = self.root / "recovered-people"
         recover(archive, self.key, folder)
         restored = people(self.root, cards, PersonEdit(action="show", person=result["id"]), folder)
         self.assertEqual(restored["name"], "Alex")
+        self.assertEqual(restored["biography"], dict(birthday="2000-02-29", relationship="Friend",
+                                                     memories="A walk", portrait=None))
         self.assertEqual(restored["links"][0]["note"], "At the park")
         self.assertEqual(restored["links"][0]["role"], "Pictured")
 

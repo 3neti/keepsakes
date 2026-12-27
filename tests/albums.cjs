@@ -34,8 +34,11 @@ timeline={{kind="album",source="sample.json"}}
 app.CATALOG.write_text(chr(10).join(catalog))
 cards=app.read_catalog(app.CATALOG)
 for i,card in enumerate(cards,1):
+    (root/"site/thumbs").mkdir(exist_ok=True)
+    import base64
+    (root/f"site/thumbs/{i:012x}.jpg").write_bytes(base64.b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="))
     timeline.save(root,card,[dict(date=f"202{3+i}-01-0{i}T13:00:00", basis="Camera",
-        title=f"Page {i}",path=f"item/{i:012x}/",image="",status="")])
+        title=f"Page {i}",path=f"item/{i:012x}/",image=f"thumbs/{i:012x}.jpg",status="")])
 personal(root,cards,Edit(port=9001,path="item/000000000001/",title="Saved one",action="save",favorite=True))
 async def run():
     server=uvicorn.Server(uvicorn.Config(app.app, log_level="error"))
@@ -99,6 +102,22 @@ async function check(browser,base,width) {
   await page.locator('#people-grid section').nth(1).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
   assert.equal(await page.locator('#people-grid small').first().textContent(),'Collection 1 · Redeemer');
+  await click('Edit biography');
+  await dialog.getByLabel('Relationship').fill('Friend');
+  await dialog.getByLabel('Birthday').fill('2000-02-29');
+  await dialog.getByLabel('Personal recollections').fill('At the park <b>together</b>');
+  await click('Save biography');
+  await page.getByText('Birthday · February 29, 2000').waitFor();
+  await page.getByRole('button',{name:'Use as profile photo'}).first().click();
+  await page.locator('.profile-bio img').waitFor();
+  await page.getByText('At the park <b>together</b>').waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await page.getByText('← All people').click();
+  await page.locator('#people-grid a img').click();
+  await click('Clear profile photo');
+  await page.locator('.profile-bio img').waitFor({state:'detached'});
+  await page.getByRole('button',{name:'Use as profile photo'}).first().click();
+  await page.locator('.profile-bio img').waitFor();
   const months = page.locator('.person-month');
   assert.deepEqual(await months.allTextContents(),['January 2024','January 2025']);
   await page.getByRole('combobox',{name:'Order',exact:true}).selectOption('desc');
@@ -133,6 +152,8 @@ async function check(browser,base,width) {
   await page.getByRole('button',{name:'Unlink'}).first().click();
   await click('Remove link');
   await page.getByText('College · 1 linked page').waitFor();
+  assert.equal(await page.locator('.profile-bio img').count(),0);
+  await page.getByText('Birthday · February 29, 2000').waitFor();
   await click('Delete person');
   await click('Delete profile');
   await page.getByRole('button',{name:'New person'}).waitFor();
