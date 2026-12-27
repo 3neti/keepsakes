@@ -344,3 +344,11 @@ seed encryption key. Protect both together as credentials. The Saved backup
 does not include them. Sessions last 12 hours. Run
 `.venv/bin/python builtin_auth.py --revoke-all` to revoke all built-in
 sessions. Five failed attempts block sign-in for up to five minutes.
+
+For the loopback Herd site at keepsakes.test only, set AUTH_MFA_ENABLED=false
+in the private .env to accept the enrolled email or owner with the existing
+password. AUTH_SESSION_DAYS=30 sets a 30-day session. The default is 12 hours.
+Restart the Herd gateway after changes. Restore AUTH_MFA_ENABLED=true to
+require the enrolled email and second factor again. Password-only sessions
+cannot authorize MFA requests. Revoke all sessions before switching policies
+if you want previously issued cookies to stay invalid across future switches.

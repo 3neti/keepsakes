@@ -74,6 +74,27 @@ async def check():
             for _ in range(5):
                 assert (await login(code=recovery)).status_code == 401
             assert (await login(code=recovery)).status_code == 429
+            local = {**os.environ, "AUTH_MFA_ENABLED":"false", "AUTH_SESSION_DAYS":"30"}
+            with unittest.TestCase().assertRaises(ValueError):
+                Settings(local)
+            local["APP_URL"] = "https://keepsakes.test"
+            app.settings = Settings(local)
+            assert app.settings.login.authenticate(email, password, "") == 429
+            with app.settings.login.connect() as db, db:
+                db.execute("UPDATE attempts SET at=0")
+            client.base_url = local["APP_URL"]
+            client.headers["origin"] = local["APP_URL"]
+            form = await client.get("/auth/login")
+            assert "Email or username" in form.text and "one-time-code" not in form.text
+            for name in (email, "owner"):
+                credentials = dict(email=name, password=password)
+                assert (await client.post("/auth/login", data=dict(credentials, password="bad"))).status_code == 401
+                result = await client.post("/auth/login", data=credentials)
+                assert result.status_code == 303 and "Max-Age=2592000" in result.headers["set-cookie"]
+                assert (await client.get("/auth/check")).status_code == 204
+                assert not Login(folder).active(result.cookies[COOKIE])
+                assert (await client.post("/auth/logout")).status_code == 204
+                assert (await client.get("/auth/check")).status_code == 401
 
 
 if __name__ == "__main__":

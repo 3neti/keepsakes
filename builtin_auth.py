@@ -79,7 +79,14 @@ def enroll(folder, email, password, seed, last, codes):
 
 
 class Login:
-    def __init__(self, folder):
+    def __init__(self, folder, *, mfa=True, lifetime=LIFETIME):
+        self.mfa = mfa
+        self.lifetime = lifetime
+        self.form = FORM
+        if not mfa:
+            self.form = FORM.replace('Email<input name="email" type="email"',
+                                     'Email or username<input name="email" type="text" autocapitalize="none"')
+            self.form = "\n".join(line for line in self.form.splitlines() if 'name="code"' not in line)
         self.file = folder / "auth.sqlite"
         self.cipher = Fernet((folder / "seed.key").read_bytes())
         with self.connect() as db:
@@ -88,19 +95,23 @@ class Login:
     def connect(self):
         return closing(sqlite3.connect(self.file.as_uri() + "?mode=rw", uri=True))
 
+    def session_hash(self, token):
+        # A password-only session cannot satisfy a later MFA policy.
+        return digest(token if self.mfa else "password:" + token)
+
     def active(self, token):
         if not token:
             return False
         with self.connect() as db:
             return db.execute("SELECT 1 FROM sessions WHERE hash=? AND expires>?",
-                              (digest(token), time.time())).fetchone() is not None
+                              (self.session_hash(token), time.time())).fetchone() is not None
 
     def revoke(self, token=None):
         with self.connect() as db, db:
             if token is None:
                 db.execute("DELETE FROM sessions")
             else:
-                db.execute("DELETE FROM sessions WHERE hash=?", (digest(token),))
+                db.execute("DELETE FROM sessions WHERE hash=?", (self.session_hash(token),))
 
     def authenticate(self, email, password, code):
         with self.connect() as db, db:
@@ -111,17 +122,19 @@ class Login:
                 return 429
             db.execute("INSERT INTO attempts VALUES (?)", (now,))
             owner, salt, expected, encrypted, last = db.execute("SELECT * FROM owner").fetchone()
-            if not hmac.compare_digest(derive(password, salt), expected) or email.strip().casefold() != owner:
+            identifiers = {owner} if self.mfa else {owner, "owner"}
+            if not hmac.compare_digest(derive(password, salt), expected) or email.strip().casefold() not in identifiers:
                 return 401
-            step = counter(self.cipher.decrypt(encrypted).decode(), code)
-            if step > last:
-                db.execute("UPDATE owner SET last=?", (step,))
-            elif not db.execute("DELETE FROM recovery WHERE hash=?", (digest(code.strip()),)).rowcount:
-                return 401
+            if self.mfa:
+                step = counter(self.cipher.decrypt(encrypted).decode(), code)
+                if step > last:
+                    db.execute("UPDATE owner SET last=?", (step,))
+                elif not db.execute("DELETE FROM recovery WHERE hash=?", (digest(code.strip()),)).rowcount:
+                    return 401
             db.execute("DELETE FROM attempts")
             db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
             token = secrets.token_urlsafe(32)
-            db.execute("INSERT INTO sessions VALUES (?,?)", (digest(token), now+LIFETIME))
+            db.execute("INSERT INTO sessions VALUES (?,?)", (self.session_hash(token), now+self.lifetime))
             return token
 
     async def handle(self, request, call_next, origin):
@@ -146,7 +159,7 @@ class Login:
         policy = {"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; "
                   "form-action 'self'; base-uri 'none'; frame-ancestors 'none'"}
         if request.method == "GET":
-            return HTMLResponse(FORM.replace("ERROR", ""), headers=policy)
+            return HTMLResponse(self.form.replace("ERROR", ""), headers=policy)
         if request.method != "POST" or request.headers.get("content-type","").split(";")[0] != "application/x-www-form-urlencoded":
             return Response(status_code=405)
         body = bytearray()
@@ -156,17 +169,18 @@ class Login:
                 return Response(status_code=413)
         try:
             fields = parse_qs(body.decode(), max_num_fields=3, errors="strict")
-            args = [fields[name][0] for name in ("email", "password", "code")]
+            args = (fields["email"][0], fields["password"][0], fields["code"][0] if self.mfa else "")
         except (KeyError, ValueError):
             return Response(status_code=400)
         result = await run_in_threadpool(self.authenticate, *args)
         if isinstance(result, int):
             message = ("Too many attempts. Try again in five minutes." if result == 429 else
-                       "Check your sign-in details and use a fresh code.")
-            return HTMLResponse(FORM.replace("ERROR", f'<strong role="alert">{message}</strong>'),
+                       "Check your sign-in details and use a fresh code." if self.mfa else
+                       "Check your email or username and password.")
+            return HTMLResponse(self.form.replace("ERROR", f'<strong role="alert">{message}</strong>'),
                                 status_code=result, headers=policy)
         response = RedirectResponse("/", 303)
-        response.set_cookie(COOKIE, result, secure=True, httponly=True, samesite="lax", max_age=LIFETIME)
+        response.set_cookie(COOKIE, result, secure=True, httponly=True, samesite="lax", max_age=self.lifetime)
         return response
 
 

@@ -47,7 +47,14 @@ class Settings:
             if env.get("APP_BIND", self.bind) != "127.0.0.1" or not self.catalog.is_file():
                 raise ValueError("Built-in login requires a local Herd catalog")
             from builtin_auth import Login
-            self.login = Login(self.data / "identity" / "builtin")
+            mfa = env.get("AUTH_MFA_ENABLED", "true")
+            if mfa not in {"true", "false"} or (mfa == "false" and self.origin != "https://keepsakes.test"):
+                raise ValueError("Password-only login requires local Keepsakes Herd")
+            days = int(env.get("AUTH_SESSION_DAYS", "0"))
+            if not 0 <= days <= 30:
+                raise ValueError("Invalid session duration")
+            self.login = Login(self.data / "identity" / "builtin", mfa=mfa == "true",
+                               lifetime=days * 86400 or 43200)
             return
         if env.get("AUTH_PROVIDER", "oidc") != "oidc":
             raise ValueError("Unsupported authentication provider")
