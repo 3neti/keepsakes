@@ -48,14 +48,16 @@ async def private(request: Request, call_next):
                                  headers={"Cache-Control": "no-store"})
     else:
         response = await call_next(request)
-    if not request.url.path.startswith("/view/") and not (settings.builtin and request.url.path == "/auth/login"):
+    login_page = settings.builtin and request.url.path == "/auth/login"
+    if not request.url.path.startswith("/view/") and not login_page:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
             "base-uri 'none'; form-action 'none'"
         )
     response.headers.update({
         "Cache-Control": "private, no-store",
-        "Referrer-Policy": "no-referrer",
+        # Chrome suppresses the Origin of form POSTs under no-referrer.
+        "Referrer-Policy": "same-origin" if login_page else "no-referrer",
         "Cross-Origin-Resource-Policy": "same-origin",
         "X-Content-Type-Options": "nosniff",
     })

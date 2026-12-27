@@ -44,6 +44,10 @@ async def check():
             assert (await client.get("/", headers={"Accept":"text/html"})).headers["location"] == "/auth/login"
             form = await client.get("/auth/login")
             assert 'type="password"' in form.text and "no-store" in form.headers["cache-control"]
+            assert form.headers["referrer-policy"] == "same-origin"
+            for origin_value in ("null", "https://other.example.org"):
+                denied = await client.post("/auth/login", headers={"Origin": origin_value})
+                assert denied.status_code == 403
             data = dict(email=email, password=password, code=pyotp.TOTP(seed).now())
             assert (await client.post("/auth/login", data=data)).status_code == 403
             client.headers["origin"] = origin
@@ -58,7 +62,8 @@ async def check():
             token = client.cookies[COOKIE]
             assert Login(folder).active(token)
             assert (await client.get("/auth/check")).status_code == 204
-            assert (await client.get("/")).status_code == 200
+            home = await client.get("/")
+            assert home.status_code == 200 and home.headers["referrer-policy"] == "no-referrer"
             assert (await client.post("/auth/logout")).status_code == 204
             assert not Login(folder).active(token)
             assert (await login()).status_code == 401
