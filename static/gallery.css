@@ -1,0 +1,16 @@
+.ks-zoom { cursor: zoom-in; }
+.ks-zoom:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+.pswp .pswp__archive {
+  position: absolute; bottom: 0; left: 0; width: 100%; z-index: 10;
+  display: flex; align-items: center; justify-content: center; gap: 16px;
+  padding: 10px 16px max(10px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, rgba(0,0,0,.85));
+  color: #fff; font: 15px/1.4 system-ui, sans-serif; pointer-events: none;
+}
+.pswp__archive span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.pswp__archive a {
+  flex: none; pointer-events: auto; border: 1px solid #ffffff85; border-radius: 24px;
+  padding: 9px 16px; background: #163c38; color: #fff; text-decoration: none;
+}
+.pswp__archive a:hover, .pswp__archive a:focus-visible { text-decoration: underline; }
+.pswp .pswp__button { color: white; }

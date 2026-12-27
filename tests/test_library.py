@@ -57,6 +57,17 @@ links = { Photos = "photos" }
         self.catalog.write_text(self.catalog.read_text().replace("9101", "8780"))
         self.assertEqual((await self.client.get("/")).status_code, 503)
 
+    async def test_gallery_assets_are_local_and_archive_only(self):
+        page = app.decorate(b"<html><head></head><body>Archive</body></html>")
+        for asset in ("gallery.js", "gallery.css", "photoswipe/photoswipe.css",
+                      "photoswipe/photoswipe.esm.min.js"):
+            url = "/static/" + asset
+            if not asset.endswith(".min.js"):
+                self.assertIn(url.encode(), page)
+            self.assertEqual((await self.client.get(url)).status_code, 200)
+        self.assertNotIn(b"gallery.js", (await self.client.get("/saved")).content)
+        self.assertNotIn(b"https://", page)
+
     async def test_relay_only_sends_range(self):
         def handle(request):
             self.assertEqual(str(request.url), "http://127.0.0.1:9101/photos/sample")

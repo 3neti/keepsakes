@@ -50,3 +50,11 @@
 !/tests/test_builtin.py
 !/Setup-Login.command
 !/templates/login.html
+
+!/static/photoswipe/
+!/static/photoswipe/photoswipe.esm.min.js
+!/static/photoswipe/photoswipe.css
+!/static/photoswipe/LICENSE
+!/static/gallery.js
+!/static/gallery.css
+!/tests/gallery.cjs

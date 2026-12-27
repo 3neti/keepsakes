@@ -115,7 +115,10 @@ VIEW_POLICY = (
 
 def decorate(content):
     assets = (b'<link rel="stylesheet" href="/static/personal.css">'
-              b'<script defer src="/static/personal.js"></script>')
+              b'<script defer src="/static/personal.js"></script>'
+              b'<link rel="stylesheet" href="/static/photoswipe/photoswipe.css">'
+              b'<link rel="stylesheet" href="/static/gallery.css">'
+              b'<script type="module" src="/static/gallery.js"></script>')
     if settings.cloud:
         assets += b'<script defer src="/static/session.js"></script>'
     return content.replace(b"</head>", assets + b"</head>", 1)

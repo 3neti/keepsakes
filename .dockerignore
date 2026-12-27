@@ -19,3 +19,8 @@
 !static/covers.svg
 !backup_worker.py
 !static/session.js
+
+!static/photoswipe/
+!static/photoswipe/**
+!static/gallery.js
+!static/gallery.css

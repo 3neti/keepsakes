@@ -356,3 +356,18 @@ limit retries for up to five minutes. Use the recovery option for a single-use
 code. The timer measures the sign-in window, independent of TOTP rotation. Password-only sessions
 cannot authorize MFA requests. Revoke all sessions before switching policies
 if you want previously issued cookies to stay invalid across future switches.
+
+## Archive image viewer
+
+Open a thumbnail to zoom, swipe or move with the arrow keys. Escape closes
+the viewer. The sequence follows the current page, including distinct claims
+that reuse an image. Photo tile text still opens the item. Videos keep their
+original controls. The overlay links to the item, Pay Code or voucher when
+available. Without JavaScript the original MkDocs links remain usable.
+
+The local static/photoswipe directory contains PhotoSwipe 5.4.4 from npm
+under its included MIT license (distribution CSS and ES module, with whitespace
+normalized). No runtime CDN is required. Uncached originals still require
+their configured media storage. Keep both the license and module when upgrading.
+Run node tests/gallery.cjs with Playwright and Chromium installed to exercise
+the viewer on synthetic pages at desktop and mobile widths.
