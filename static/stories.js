@@ -98,6 +98,111 @@
     });
   }
 
+  function chapters(entries) {
+    const dated=entries.filter(item=>item.day);
+    const span=[4,7,10].find(size=>new Set(dated.map(item=>item.day.slice(0,size))).size>1) || 10;
+    const groups=new Map();
+    for (const item of entries) {
+      const key=item.day.slice(0,span);
+      if (!groups.has(key)) {
+        const format={year:'numeric',timeZone:'UTC'};
+        if (span>=7) format.month='long';
+        if (span===10) format.day='numeric';
+        const label=key?new Intl.DateTimeFormat('en',format).format(new Date(item.day+'T00:00:00Z')):'Undated';
+        groups.set(key,{label,items:[]});
+      }
+      groups.get(key).items.push(item);
+    }
+    return [...groups.values()];
+  }
+
+  function bookPhoto(link,page) {
+    const image=add(link,'img','',{alt:page.title,loading:'lazy'});
+    const large=page.thumb.replace(/\/thumbs\/([a-f0-9]{12}\.jpg)$/, '/previews/$1');
+    let fallback=large!==page.thumb;
+    let finish;
+    image.readyForPrint=new Promise(resolve=>{finish=resolve;});
+    image.onload=()=>finish();
+    image.onerror=()=>{
+      if (fallback) {
+        fallback=false;
+        image.src=page.thumb;
+      } else {
+        image.replaceWith(document.createTextNode('Image unavailable · '));
+        finish();
+      }
+    };
+    image.src=large;
+  }
+
+  function book(story) {
+    const groups=chapters(story.entries);
+    document.body.classList.add('reading-story');
+    main.querySelector('.eyebrow').textContent='Storybook';
+    tools.replaceChildren();
+    add(tools,'a','← Back to editor',{href:'#'+story.id});
+    const navigation=add(tools,'nav');
+    navigation.setAttribute('aria-label','Chapters');
+    let current=0;
+    const previous=control(navigation,'Previous',()=>show(current-1));
+    const menu=add(navigation,'select');
+    menu.setAttribute('aria-label','Chapter');
+    const next=control(navigation,'Next',()=>show(current+1));
+    const print=control(tools,'Print story',async ()=>{
+      const images=[...pages.querySelectorAll('img')];
+      status.textContent='Preparing all chapters…';
+      for (const image of images) image.loading='eager';
+      await Promise.all(images.map(image=>image.readyForPrint));
+      if (!print.isConnected) return;
+      status.textContent=progress();
+      window.print();
+    });
+    const progress=()=> 'Chapter '+(current+1)+' of '+groups.length+' · '+groups[current].label;
+    function show(index) {
+      current=index;
+      menu.selectedIndex=index;
+      previous.disabled=index===0;
+      next.disabled=index===groups.length-1;
+      status.textContent=progress();
+      [...pages.children].forEach((chapter,i)=>chapter.classList.toggle('inactive',i!==index));
+      window.scrollTo(0,0);
+    }
+    menu.onchange=()=>show(menu.selectedIndex);
+    groups.forEach(({label,items},i)=>{
+      menu.add(new Option((i+1)+' · '+label,String(i)));
+      const chapter=add(pages,'section','',{className:'book-chapter'});
+      add(chapter,'h2',label);
+      for (const item of items) {
+        const entry=add(chapter,'div','',{className:'book-entry'});
+        if (item.day && label!==dateLabel(item.day)) add(entry,'h3',dateLabel(item.day));
+        content(story,item,entry,true);
+      }
+    });
+    show(0);
+  }
+
+  const dateLabel=day=>day?new Intl.DateTimeFormat('en',{dateStyle:'long',timeZone:'UTC'}).format(new Date(day+'T00:00:00Z')):'Undated';
+
+  function content(story,item,section,reading) {
+    if (item.page) {
+      const {url,title,thumb,collection}=item.page;
+      const link=add(section,url?'a':'div','',url?{href:url}:{});
+      if (thumb && reading) bookPhoto(link,item.page);
+      else if (thumb) add(link,'img','',{src:thumb,alt:'',loading:'lazy'});
+      add(link,'small',collection+' · '+title+(url?(reading?'':' →'):' · Page unavailable'));
+    }
+    if (item.text) add(section,'p',item.text);
+    const row=add(section,'div','',{className:'ks-album-actions'});
+    for (const id of item.people) {
+      if (story.people[id]) add(row,'a',story.people[id],{href:'/people#'+id});
+      else add(row,'small','Person unavailable');
+    }
+    if (item.place) {
+      if (story.places[item.place]) add(row,'a',story.places[item.place],{href:'/places#'+item.place});
+      else add(row,'small','Place unavailable');
+    }
+  }
+
   function reader(story) {
     const key={story:story.id,version:story.version};
     heading.textContent=story.name;
@@ -122,28 +227,14 @@
         else location.hash='';
       });
     }
+    if (story.entries.length) add(tools,'a','Read Storybook',{href:'#'+story.id+'/read',className:'open-book'});
     control(tools,'Write entry',()=>edit());
     control(tools,'Rename story',()=>titleForm(story));
     control(tools,'Delete story',()=>remove());
     for (const item of story.entries) {
       const section=add(pages,'section');
-      add(section,'h2',item.day?new Intl.DateTimeFormat('en',{dateStyle:'long',timeZone:'UTC'}).format(new Date(item.day+'T00:00:00Z')):'Undated');
-      if (item.page) {
-        const {url,title,thumb,collection}=item.page;
-        const link=add(section,url?'a':'div','',url?{href:url}:{});
-        if (thumb) add(link,'img','',{src:thumb,alt:'',loading:'lazy'});
-        add(link,'small',collection+' · '+title+(url?' →':' · Page unavailable'));
-      }
-      if (item.text) add(section,'p',item.text);
-      const row=add(section,'div','',{className:'ks-album-actions'});
-      for (const id of item.people) {
-        if (story.people[id]) add(row,'a',story.people[id],{href:'/people#'+id});
-        else add(row,'small','Person unavailable');
-      }
-      if (item.place) {
-        if (story.places[item.place]) add(row,'a',story.places[item.place],{href:'/places#'+item.place});
-        else add(row,'small','Place unavailable');
-      }
+      add(section,'h2',dateLabel(item.day));
+      content(story,item,section,false);
       const actions=add(section,'div','',{className:'ks-album-actions'});
       control(actions,'Edit entry',()=>edit(item));
       control(actions,'Remove',()=>remove(item));
@@ -152,7 +243,9 @@
 
   async function render() {
     const request=++sequence;
-    const id=location.hash.slice(1);
+    const [id,mode]=location.hash.slice(1).split('/');
+    document.body.classList.remove('reading-story');
+    main.querySelector('.eyebrow').textContent='Personal library';
     pages.replaceChildren();
     tools.replaceChildren();
     heading.textContent='Stories';
@@ -161,6 +254,10 @@
     try {
       const result=id?await api('show',{story:id}):await api('list');
       if (request!==sequence) return;
+      if (id && mode==='read' && result.entries.length) {
+        heading.textContent=result.name;
+        return book(result);
+      }
       if (id) return reader(result);
       status.textContent='Gather photographs, people and places around a memory. Start here or choose + Story on an archive page.';
       control(tools,'New story',()=>titleForm());

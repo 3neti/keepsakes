@@ -86,3 +86,24 @@
 .story-people label { display:flex; gap:8px; align-items:center; cursor:pointer }
 .story-people input { width:auto; flex:none; appearance:auto }
 .ks-album-dialog .ks-person-field[hidden] { display:none }
+.open-book { background:var(--green); color:white; border-radius:10px; padding:8px 16px }
+.reading-story > header { display:none }
+@media screen { .reading-story #story-pages .book-chapter.inactive { display:none } }
+.reading-story #ks-stories { padding-top:24px; display:flex; flex-direction:column }
+.reading-story #album-tools { order:-1; justify-content:space-between; margin:0 0 42px; padding-bottom:16px; border-bottom:1px solid var(--line) }
+.reading-story nav { display:flex; gap:6px; align-items:center; min-width:0 }
+.reading-story nav select { min-width:0; max-width:200px; font:inherit; color:var(--green); padding:6px; border:0; background:transparent }
+.reading-story button:disabled { opacity:.4; cursor:default }
+.reading-story :is(.eyebrow,h1,#album-status) { text-align:center; margin-inline:auto }
+.reading-story #story-pages .book-chapter { background:none; border:0; padding:0 }
+.reading-story #story-pages h2 { color:var(--green); font-size:clamp(32px,5vw,46px); text-align:center; margin:22px 0 }
+.book-entry { padding:30px 0; border-top:1px solid var(--line) }
+.book-entry h3 { font:italic 21px Georgia,serif; color:var(--green); margin:0 0 20px }
+.book-entry small { display:block; text-align:center; color:var(--muted) }
+.reading-story #story-pages img { width:100%; max-height:72vh; object-fit:contain; margin:0 auto 12px }
+.reading-story #story-pages p { font:clamp(20px,2.4vw,24px)/1.7 Georgia,serif; max-width:58ch; margin:24px auto }
+@media(max-width:650px) {
+  .reading-story #album-tools { margin-bottom:22px }
+  .reading-story nav { order:1; width:100%; justify-content:space-between }
+  .reading-story nav select { flex:1 }
+}

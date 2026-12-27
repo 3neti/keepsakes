@@ -67,6 +67,9 @@ async function check(browser,base,width) {
   await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
   await page.route(base+'/view/9002/thumbs/000000000002.jpg',route=>route.fulfill({
     path:path.join(root,'site/thumbs/000000000002.jpg'),contentType:'image/gif'}));
+  await page.route(base+'/view/9002/previews/000000000002.jpg',route=>width===320
+    ?route.fulfill({status:404})
+    :route.fulfill({path:path.join(root,'site/thumbs/000000000002.jpg'),contentType:'image/gif'}));
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   const dialog=page.locator('dialog');
   await page.goto(base+'/');
@@ -156,6 +159,37 @@ async function check(browser,base,width) {
   await click('Save entry');
   await page.getByText('Our first walk').waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await page.getByText('Read Storybook').click();
+  await page.getByText('Chapter 1 of 2 · 2023').waitFor();
+  assert.equal(await page.locator('header').isVisible(),false);
+  assert.equal(await page.locator('.book-chapter:visible').count(),1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await click('Next');
+  await page.getByText('Chapter 2 of 2 · 2025').waitFor();
+  const bookImage=page.locator('.book-entry img');
+  await bookImage.scrollIntoViewIfNeeded();
+  await bookImage.evaluate(image=>image.readyForPrint);
+  assert.match(await bookImage.getAttribute('src'),width===320?/thumbs/:/previews/);
+  await click('Previous');
+  await page.getByRole('combobox',{name:'Chapter'}).selectOption('1');
+  await page.evaluate(()=>{window.print=()=>{window.didPrint=true;};});
+  await click('Print story');
+  await page.waitForFunction(()=>window.didPrint);
+  await page.emulateMedia({media:'print'});
+  assert.equal(await page.locator('.book-chapter:visible').count(),2);
+  assert.equal(await page.locator('#album-tools').isVisible(),false);
+  const pdf=await page.pdf({format:'A4'});
+  assert.ok(pdf.length>1000);
+  const extract=require('node:child_process').spawnSync('pdftotext',['-','-'],{input:pdf,encoding:'utf8'});
+  if (!extract.error) {
+    assert.equal(extract.status,0);
+    assert.match(extract.stdout,/Our first walk/);
+    assert.match(extract.stdout,/A <quiet> morning/);
+    assert.doesNotMatch(extract.stdout,/Back to editor|Print story|Edit entry/);
+  }
+  await page.emulateMedia({media:'screen'});
+  await page.getByText('← Back to editor').click();
+  await page.getByText('Read Storybook').waitFor();
   await page.getByRole('button',{name:'Remove',exact:true}).first().click();
   await click('Remove entry');
   await dialog.waitFor({state:'hidden'});

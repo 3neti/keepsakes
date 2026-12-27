@@ -1,0 +1,14 @@
+@page { margin:18mm }
+body { background:white; color:black }
+header,#album-tools,#album-status,#story-pages button,.eyebrow { display:none !important }
+body #ks-stories { display:block !important; width:100%; max-width:none; padding:0 !important }
+#ks-stories h1 { font-size:30pt; text-align:center }
+.book-chapter + .book-chapter { break-before:page }
+#story-pages > section { border:0; background:none; padding:0 }
+#story-pages :is(h2,h3),h1 { break-after:avoid }
+.book-entry { padding:12pt 0 }
+.book-entry > a { display:block; break-inside:avoid }
+body.reading-story #story-pages img { max-height:135mm; width:100%; object-fit:contain }
+body.reading-story #story-pages p { font-size:13pt; line-height:1.5; orphans:3; widows:3 }
+#story-pages .ks-album-actions a { background:none; padding:0; font-style:italic }
+#story-pages .ks-album-actions { break-before:avoid }
