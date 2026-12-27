@@ -16,6 +16,8 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from fastapi import Response
+from personal import Edit, personal
 from library_search import LibrarySearch
 
 search_index = LibrarySearch()
@@ -82,7 +84,7 @@ def read_catalog(path, *, counts=True):
                              if key.startswith(row.get("prefix", ""))})
         except (OSError, ValueError, AttributeError, TypeError):
             pass
-        cards.append(dict(title=row["title"], description=row["description"],
+        cards.append(dict(identity=row["index"], title=row["title"], description=row["description"],
                           label=row["label"], links=links, count=count,
                           search=row.get("search"), gateway=row.get("gateway"),
                           python=row.get("python"), args=row.get("args", []),
@@ -100,6 +102,27 @@ async def library():
     for card, online in zip(cards, statuses):
         card["online"] = online
     return templates.get_template("library.html").render(cards=cards, live=sum(statuses))
+
+
+@app.get("/saved", response_class=HTMLResponse)
+async def saved():
+    return templates.get_template("saved.html").render()
+
+
+@app.post("/personal")
+async def annotations(request: Request):
+    if (request.headers.get("origin") != f"http://{HOST}:{PORT}"
+            or request.headers.get("content-type", "").split(";")[0] != "application/json"):
+        return PlainTextResponse("Local access only", status_code=403)
+    try:
+        edit = Edit.model_validate_json(await request.body())
+    except ValueError:
+        return PlainTextResponse("Invalid edit", status_code=400)
+    try:
+        cards = read_catalog(CATALOG, counts=False)
+        return await asyncio.to_thread(personal, CATALOG.parent, cards, edit)
+    except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
+        return PlainTextResponse("Saved pages unavailable", status_code=503)
 
 
 @app.post("/search")
@@ -164,6 +187,13 @@ async def view(port: int, path: str, request: Request):
         "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; "
         "object-src 'none'; base-uri 'none'; form-action 'none'"
     )
+    if (request.method == "GET" and upstream.status_code == 200
+            and out.get("content-type", "").startswith("text/html") and "content-encoding" not in out):
+        content = b"".join([chunk async for chunk in chunks()])
+        assets = (b'<link rel="stylesheet" href="/static/personal.css">'
+                  b'<script defer src="/static/personal.js"></script>')
+        out.pop("content-length", None)
+        return Response(content.replace(b"</head>", assets + b"</head>", 1), headers=out)
     return StreamingResponse(chunks(), status_code=upstream.status_code, headers=out)
 
 

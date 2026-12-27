@@ -1,0 +1,156 @@
+(() => {
+  const saved = document.querySelector('#ks-saved');
+  function add(parent, type, text, attrs = {}) {
+    const el = document.createElement(type);
+    el.textContent = text;
+    Object.assign(el, attrs);
+    parent.append(el);
+    return el;
+  }
+
+  async function api(action, data = {}) {
+    const response = await fetch('/personal', {
+      method: 'POST', headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({...data, action})
+    });
+    if (!response.ok) throw Error(response.status === 409
+      ? 'This page changed in another tab. Refresh before editing.'
+      : 'Could not access saved pages. Check the viewer and try again.');
+    return response.json();
+  }
+
+  function editor(item, changed) {
+    const dialog = add(document.body, 'dialog', '', {id: 'ks-editor'});
+    dialog.onclose = () => dialog.remove();
+    add(dialog, 'h2', item.title);
+    const favorite = add(add(dialog, 'label', 'Favorite '), 'input', '', {
+      type: 'checkbox', checked: item.favorite
+    });
+    const note = add(add(dialog, 'label', 'Personal note'), 'textarea', '', {
+      rows: 6, maxLength: 5000, value: item.note, spellcheck: false
+    });
+    const tags = add(add(dialog, 'label', 'Tags separated by commas'), 'input', '', {
+      type: 'text', value: item.tags.join(', '), autocomplete: 'off', spellcheck: false
+    });
+    const status = add(dialog, 'p', 'Only on this Mac. Clear all fields to remove this entry.');
+    status.setAttribute('role', 'status');
+    const row = add(dialog, 'div', '', {className: 'ks-row'});
+    add(row, 'button', 'Cancel', {onclick: () => dialog.close()});
+    const save = add(row, 'button', 'Save changes');
+    save.onclick = async () => {
+      const values = tags.value.split(',').map(t => t.trim()).filter(Boolean);
+      if (values.length > 20 || values.some(t => t.length > 40)) {
+        status.textContent = 'Use up to 20 tags of 40 characters each.';
+        return;
+      }
+      save.disabled = true;
+      try {
+        const result = await update(item, {favorite: favorite.checked, note: note.value, tags: values});
+        dialog.close();
+        changed(result);
+      } catch (error) {
+        status.textContent = error.message;
+        save.disabled = false;
+      }
+    };
+    dialog.showModal();
+  }
+
+  function update({port, path, title, favorite, note, tags, version}, edits) {
+    return api('save', {port, path, title, favorite, note, tags, version, ...edits});
+  }
+
+  function controls(row, item, changed) {
+    const star = add(row, 'button', item.favorite ? '★ Favorited' : '☆ Favorite');
+    star.setAttribute('aria-pressed', String(item.favorite));
+    const edit = add(row, 'button', item.note || item.tags.length ? 'Edit note & tags' : 'Note & tags');
+    edit.onclick = () => editor(item, changed);
+    star.onclick = async () => {
+      star.disabled = true;
+      try {
+        changed(await update(item, {favorite: !item.favorite}));
+      } catch (error) {
+        star.disabled = false;
+        star.title = error.message;
+        add(row, 'span', error.message);
+      }
+    };
+  }
+
+  async function collection() {
+    const [, , port, ...parts] = location.pathname.split('/');
+    const key = {port: Number(port), path: decodeURIComponent(parts.join('/'))};
+    const title = (document.querySelector('h1')?.innerText.trim() || document.title).slice(0, 300);
+    const bar = document.createElement('div');
+    bar.className = 'ks-row';
+    bar.id = 'ks-tools';
+    (document.querySelector('article.md-content__inner') || document.querySelector('main') || document.body).prepend(bar);
+    add(bar, 'a', 'My Keepsakes', {href: '/'});
+    add(bar, 'a', 'Saved', {href: '/saved'});
+    const buttons = add(bar, 'div', '', {className: 'ks-row'});
+    function draw(state) {
+      buttons.replaceChildren();
+      controls(buttons, {...key, title, ...state}, draw);
+    }
+    try {
+      draw(await api('read', key));
+    } catch (error) {
+      buttons.textContent = error.message;
+    }
+  }
+
+  async function listing() {
+    const [query, favorites] = saved.querySelectorAll('input');
+    const [collection, tag] = saved.querySelectorAll('select');
+    const status = saved.querySelector('[role=status]');
+    const results = saved.querySelector('#ks-results');
+    let items;
+    try {
+      items = await api('list');
+    } catch (error) {
+      status.textContent = error.message;
+      return;
+    }
+    function options(select, values) {
+      const previous = select.value;
+      select.length = 1;
+      for (const value of new Set(values.sort())) add(select, 'option', value, {value});
+      if (values.includes(previous)) select.value = previous;
+    }
+    function refresh() {
+      options(collection, items.map(i => i.collection));
+      options(tag, items.flatMap(i => i.tags.map(t => t.toLowerCase())));
+      draw();
+    }
+    function draw() {
+      results.replaceChildren();
+      for (const item of items) {
+        const text = [item.title, item.collection, item.note, ...item.tags].join(' ').toLowerCase();
+        if ((favorites.checked && !item.favorite) || !text.includes(query.value.trim().toLowerCase())
+            || (collection.value && item.collection !== collection.value)
+            || (tag.value && !item.tags.some(t => t.toLowerCase() === tag.value))) continue;
+        const card = add(results, 'section', '');
+        add(card, 'small', item.collection);
+        const heading = add(card, 'h2', '');
+        if (item.port) add(heading, 'a', item.title, {href: '/view/' + item.port + '/' + item.path});
+        else heading.textContent = item.title;
+        if (item.note) add(card, 'p', item.note);
+        const row = add(card, 'div', '', {className: 'ks-row'});
+        for (const label of item.tags) {
+          add(row, 'button', '#' + label, {onclick: () => { tag.value = label.toLowerCase(); draw(); }});
+        }
+        if (item.port) controls(row, item, result => {
+          items = items.filter(i => i !== item);
+          if (result.version) items.unshift(result);
+          refresh();
+        });
+      }
+      status.textContent = !items.length ? 'Open a collection and choose ☆ Favorite or Note & tags to save a page.'
+        : results.childElementCount + ' of ' + items.length + ' saved';
+    }
+    saved.oninput = draw;
+    refresh();
+  }
+  if (saved) listing();
+  else if (location.pathname.startsWith('/view/')) collection();
+})();

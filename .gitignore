@@ -15,3 +15,8 @@
 !/library_search.py
 !/launch.py
 !/tests/test_phase.py
+!/personal.py
+!/static/personal.js
+!/static/personal.css
+!/templates/saved.html
+!/tests/test_personal.py
