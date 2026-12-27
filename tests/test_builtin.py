@@ -56,7 +56,8 @@ async def check():
             assert (await login(password="wrong")).status_code == 401
             assert (await login(email="other@example.org")).status_code == 401
             assert (await login(code="invalid")).status_code == 401
-            success = await login()
+            otp = data["code"]
+            success = await login(email=" " + email.upper() + " ", code=otp[:3] + "\u202f" + otp[3:] + " ")
             assert success.status_code == 303 and success.headers["location"] == "/"
             assert "HttpOnly" in success.headers["set-cookie"] and "Secure" in success.headers["set-cookie"]
             token = client.cookies[COOKIE]

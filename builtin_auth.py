@@ -30,7 +30,7 @@ button{color:white;background:#15564d;cursor:pointer}strong{color:#983119}
 <form action="/auth/login" method="post">
 <label>Email<input name="email" type="email" autocomplete="username" required></label>
 <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
-<label>Authenticator or recovery code<input name="code" autocomplete="one-time-code" required></label>
+<label>Authenticator or recovery code<input name="code" autocomplete="one-time-code" autocapitalize="none" spellcheck="false" required></label>
 <button>Sign in</button></form></main></html>"""
 
 
@@ -42,7 +42,15 @@ def derive(password, salt):
     return hashlib.scrypt(password.encode(), salt=salt, n=2**17, r=8, p=1, maxmem=256*1024**2)
 
 
+def clean_code(code):
+    code = code.strip()
+    if re.fullmatch(r"[0-9]{3}\s+[0-9]{3}", code):
+        return code[:3] + code[-3:]
+    return code
+
+
 def counter(seed, code):
+    code = clean_code(code)
     if re.fullmatch(r"[0-9]{6}", code):
         try:
             return pyotp.TOTP(seed).verify_and_get_timecode(code, valid_window=1)
@@ -103,12 +111,12 @@ class Login:
                 return 429
             db.execute("INSERT INTO attempts VALUES (?)", (now,))
             owner, salt, expected, encrypted, last = db.execute("SELECT * FROM owner").fetchone()
-            if not hmac.compare_digest(derive(password, salt), expected) or email.casefold() != owner:
+            if not hmac.compare_digest(derive(password, salt), expected) or email.strip().casefold() != owner:
                 return 401
             step = counter(self.cipher.decrypt(encrypted).decode(), code)
             if step > last:
                 db.execute("UPDATE owner SET last=?", (step,))
-            elif not db.execute("DELETE FROM recovery WHERE hash=?", (digest(code),)).rowcount:
+            elif not db.execute("DELETE FROM recovery WHERE hash=?", (digest(code.strip()),)).rowcount:
                 return 401
             db.execute("DELETE FROM attempts")
             db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
