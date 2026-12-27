@@ -180,3 +180,32 @@ Use separate backup buckets for different installations.
 
 Run tests with requirements-cloud.txt and age installed using
 `python -m unittest discover -s tests` in a clean development environment.
+
+## Browser session rehearsal
+
+Cloud pages expect the authentication gateway to handle same-origin
+`POST /auth/logout`, check the request origin and invalidate the session
+server-side. Return 204 or redirect to the login page. Forward authenticated
+`GET /auth/check` to the app (204). After logout, that check must return
+401, 403 or a login redirect. Avoid silent re-login after explicit sign-out.
+The sign-out button checks revocation before leaving the page. Background
+tabs check the session when visible again. A page already visible to the
+user is not continuously checked for expiry.
+
+For a local exercise, build the image as above and run from the repository:
+
+```sh
+docker run --rm --read-only --tmpfs /tmp --cap-drop ALL \
+  -p 127.0.0.1:8791:8791 \
+  -v "$PWD/tests/rehearsal.py:/app/rehearsal.py:ro" \
+  keepsakes:local python rehearsal.py
+```
+
+Open http://127.0.0.1:8791/ and try the guest, then the owner. Favorite the
+notebook, sign out from Saved and use Back. Sign in again to verify the
+favorite persists until the container stops. Ctrl+C ends the exercise.
+
+This test-only gateway is excluded from the image. It simulates identity
+selection and signs short-lived tokens using a disposable key. Anyone who
+can reach it can select the owner. Keep it on loopback with synthetic data
+only. It does not test a real provider callback, MFA, HTTPS or provider logout.

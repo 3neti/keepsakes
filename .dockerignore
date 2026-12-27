@@ -18,3 +18,4 @@
 !static/personal.js
 !static/covers.svg
 !backup_worker.py
+!static/session.js

@@ -111,6 +111,8 @@ VIEW_POLICY = (
 def decorate(content):
     assets = (b'<link rel="stylesheet" href="/static/personal.css">'
               b'<script defer src="/static/personal.js"></script>')
+    if settings.cloud:
+        assets += b'<script defer src="/static/session.js"></script>'
     return content.replace(b"</head>", assets + b"</head>", 1)
 
 
@@ -141,6 +143,11 @@ async def library():
     for card, online in zip(cards, statuses):
         card["online"] = online
     return templates.get_template("library.html").render(cards=cards, live=sum(statuses))
+
+
+@app.get("/auth/check")
+async def session_check():
+    return Response(status_code=204 if settings.cloud else 404)
 
 
 @app.get("/saved", response_class=HTMLResponse)

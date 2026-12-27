@@ -32,3 +32,6 @@
 !/tests/test_cloud.py
 !/requirements-cloud.txt
 !/backup_worker.py
+!/static/session.js
+!/tests/rehearsal.py
+!/tests/test_session.py
