@@ -1,4 +1,5 @@
 """Owner-curated identities and explicit, contextual page associations."""
+from contextlib import closing
 from datetime import date
 import sqlite3
 import uuid
@@ -156,3 +157,19 @@ def describe(root, cards, links):
                           url=url, thumb=event.get("thumb", ""), date=event.get("date", ""),
                           basis=event.get("basis", ""), collection=card["title"] if card else "Unavailable collection"))
     return items
+
+
+def birthdays(data, today):
+    file = data / "personal.sqlite3"
+    if file.is_symlink():
+        raise OSError("Invalid personal database")
+    if not file.exists():
+        return []
+    with closing(sqlite3.connect(file.absolute().as_uri() + "?mode=ro", uri=True, timeout=0.5)) as db:
+        db.row_factory = sqlite3.Row
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='biographies'").fetchone():
+            return []
+        return db.execute("""SELECT p.id,p.name,p.detail FROM people p JOIN biographies b ON b.person=p.id
+                             WHERE substr(b.birthday,6)=? AND b.birthday<=?
+                             ORDER BY p.sort_name,p.sort_detail""",
+                          (today.isoformat()[5:], today.isoformat())).fetchall()

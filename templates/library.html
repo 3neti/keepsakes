@@ -56,6 +56,36 @@
 </article>
 {% else %}<p>No collections configured. Add a local library.toml to get started.</p>{% endfor %}
 </section>
+<section id="anniversary" aria-labelledby="day-title">
+  <div class="day-heading">
+    <div><p class="eyebrow">{{ day.label }} · Manila</p><h2 id="day-title">On This Day</h2></div>
+    <a href="/timeline">Full timeline →</a>
+  </div>
+  {% if day.birthdays is none %}<p>Birthdays are temporarily unavailable.</p>{% endif %}
+  {% if day.birthdays %}
+  <div class="birthdays"><strong>Birthdays today</strong>
+    {% for person in day.birthdays %}
+    <a href="/people#{{ person.id }}">{{ person.name }}{% if person.detail %} · {{ person.detail }}{% endif %} →</a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if day.unavailable %}<p>Timeline unavailable for {{ day.unavailable|join(', ') }}.</p>{% endif %}
+  {% macro memory(item) %}
+  <a class="day-item" href="{{ item.url }}">
+    {% if item.thumb %}<img loading="lazy" alt="" src="{{ item.thumb }}">{% endif %}
+    <span><small>{{ item.date[:4] }} · {{ item.basis }}</small>
+    <strong>{{ item.title }}</strong>{{ item.collection }}{% if item.status %} · {{ item.status }}{% endif %}</span>
+  </a>
+  {% endmacro %}
+  {% if day.memories %}
+  <div class="day-list">{% for item in day.memories[:3] %}{{ memory(item) }}{% endfor %}</div>
+  {% if day.memories|length > 3 %}
+  <details><summary>More from {{ day.label }} ({{ day.memories|length - 3 }})</summary>
+    <div class="day-list">{% for item in day.memories[3:] %}{{ memory(item) }}{% endfor %}</div>
+  </details>
+  {% endif %}
+  {% elif not day.unavailable %}<p>No memories from previous years on {{ day.label }}.</p>{% endif %}
+</section>
 <footer><span><i class="{{ 'ready' if live and live == cards|length else 'partial' }}"></i>{{ live }} of {{ cards|length }} viewers available</span><span aria-live="polite" id="count">{{ cards|length }} collections</span></footer>
 </main>
 <dialog id="about"><button aria-label="Close">×</button><h2>Private library</h2>{% if cloud %}<p>Authorized viewers share this library and its saved pages. The server processes searches and decrypts requested media.</p>{% else %}<p>This page runs on this computer. Each collection opens in its own local viewer. Anyone using this computer while the viewers are running may be able to open them.</p><p>Search covers published page titles and text. Queries stay on this Mac. Private lookup fields and text inside images are excluded.</p>{% endif %}<p>Counts reflect distinct media in each configured index. Availability means a viewer responded when this page loaded.</p><a href="/">Refresh status <span>↻</span></a></dialog>

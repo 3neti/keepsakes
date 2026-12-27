@@ -15,6 +15,13 @@ sock.bind(("127.0.0.1",0))
 port=sock.getsockname()[1]
 os.environ.update(APP_PORT=str(port),KEEPSAKES_MODE="local",APP_ENV="test")
 import app,timeline
+from datetime import datetime
+class FixedClock(datetime):
+    @classmethod
+    def now(cls, tz):
+        return cls(2026,1,2,tzinfo=tz)
+app.datetime=FixedClock
+app.viewer_online=lambda port: True
 from personal import personal,Edit
 catalog = []
 for i in (1,2):
@@ -58,6 +65,15 @@ async function check(browser,base,width) {
   await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   const dialog=page.locator('dialog');
+  await page.goto(base+'/');
+  const daily = page.locator('#anniversary');
+  await daily.getByText('Page 2',{exact:true}).waitFor();
+  assert.equal(await daily.locator('.day-item').count(),1);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await page.getByRole('searchbox').fill('test');
+  await daily.waitFor({state:'hidden'});
+  await page.getByRole('searchbox').fill('');
+  await daily.waitFor();
   await page.goto(base+'/timeline');
   await page.locator('.moment-card button').first().click();
   await dialog.locator('input').fill('Travel');

@@ -1,3 +1,4 @@
+from datetime import date
 import tempfile
 import unittest
 from pathlib import Path
@@ -130,6 +131,32 @@ search="site/search/search_index.json"
         response = await self.client.post("/people", json=dict(action=action, **values))
         self.assertEqual(response.status_code, expected, response.text)
         return response.json() if expected == 200 else None
+
+    async def test_home_anniversaries(self):
+        with patch.object(app, "viewer_online", return_value=True), patch.object(app, "datetime") as clock:
+            clock.now.return_value.date.return_value = date(2025, 2, 28)
+            empty = await self.client.get("/")
+            self.assertIn("No memories from previous years", empty.text)
+            self.assertFalse((self.root / "personal.sqlite3").exists())
+            profile = await self.person("create", name="Alex <test>")
+            await self.person("biography", person=profile["id"], version=profile["version"],
+                              birthday="2000-02-29", memories="Private recollections")
+            self.assertNotIn("Alex", (await self.client.get("/")).text)
+            clock.now.return_value.date.return_value = date(2028, 2, 29)
+            events = [dict(date=stamp, title=f"Memory {i}", basis="Camera", collection="Photos",
+                           url=f"/view/8101/item/{i}/", thumb="", status="")
+                      for i, stamp in enumerate(["2024-02-29", "2020-02-29", "2016-02-29", "2012-02-29",
+                                                 "2028-02-29", "2032-02-29", "2024-02-28", ""])]
+            with patch.object(timeline, "entries", return_value=(events, ["Missing"])):
+                html = (await self.client.get("/")).text
+            self.assertIn("Alex &lt;test&gt;", html)
+            self.assertIn("/people#" + profile["id"], html)
+            self.assertNotIn("Private recollections", html)
+            self.assertNotIn("2000-02-29", html)
+            self.assertIn("More from February 29 (1)", html)
+            self.assertIn("Timeline unavailable for Missing", html)
+            for i in range(8):
+                self.assertEqual(f"Memory {i}" in html, i < 4)
 
     async def test_manual_people_cross_archive_links(self):
         saved = (await self.post(note="Unchanged", favorite=True)).json()

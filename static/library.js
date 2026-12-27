@@ -64,6 +64,7 @@ function update(start = 0) {
   }
   grid.hidden = active && !matches;
   results.hidden = !active;
+  byId('anniversary').hidden = active;
   title.textContent = active ? 'Search results' : 'Collections';
   hits.replaceChildren();
   byId('pager').hidden = true;

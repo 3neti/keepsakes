@@ -6,6 +6,8 @@ import os
 import re
 import sqlite3
 import tomllib
+from datetime import datetime
+from zoneinfo import ZoneInfo
 from functools import partial
 from html import escape
 from http.client import HTTPConnection, HTTPException
@@ -21,7 +23,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from fastapi import Response
 from personal import Edit, personal
 from albums import AlbumEdit, albums
-from people import PersonEdit, people
+from people import PersonEdit, birthdays, people
 from settings import Settings, environment
 from library_search import LibrarySearch
 import timeline
@@ -188,6 +190,19 @@ if settings.cloud and not settings.herd:
         raise ValueError("Configure at least one collection")
 
 
+def on_this_day(cards, today):
+    events, unavailable = timeline.entries(CATALOG.parent, cards)
+    stamp = today.isoformat()
+    memories = [event for event in events if event["date"][5:10] == stamp[5:]
+                and event["date"][:4] < stamp[:4]]
+    try:
+        celebrations = birthdays(settings.data, today)
+    except (sqlite3.Error, OSError):
+        celebrations = None
+    return dict(label=today.strftime("%B %d").replace(" 0", " "), memories=memories,
+                birthdays=celebrations, unavailable=unavailable)
+
+
 @app.get("/", response_class=HTMLResponse)
 async def library():
     try:
@@ -200,7 +215,8 @@ async def library():
         statuses = await asyncio.gather(*(asyncio.to_thread(viewer_online, c["port"]) for c in cards))
     for card, online in zip(cards, statuses):
         card["online"] = online
-    return templates.get_template("library.html").render(cards=cards, live=sum(statuses))
+    day = await asyncio.to_thread(on_this_day, cards, datetime.now(ZoneInfo("Asia/Manila")).date())
+    return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day)
 
 
 @app.get("/timeline", response_class=HTMLResponse)
