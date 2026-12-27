@@ -220,6 +220,18 @@ async def library():
     return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day)
 
 
+@app.get("/map", response_class=HTMLResponse)
+def memory_map():
+    try:
+        cards = [card for card in read_catalog(CATALOG, counts=False)
+                 if (card["timeline"] or {}).get("kind") == "album"]
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        return PlainTextResponse("Catalog unavailable", status_code=503)
+    groups, unavailable = timeline.locations(CATALOG.parent, cards)
+    return templates.get_template("map.html").render(groups=groups, unavailable=unavailable,
+                                                      count=sum(map(len, groups.values())))
+
+
 @app.get("/calendar", response_class=HTMLResponse)
 def memory_calendar(month: int | None = None, day: int | None = None):
     today = datetime.now(ZoneInfo("Asia/Manila")).date()

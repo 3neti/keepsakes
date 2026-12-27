@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memory Map · {{ app_name }}</title>
+<link rel="stylesheet" href="/static/library.css">
+
+{% if cloud %}<script src="/static/session.js" defer></script>{% endif %}
+<link rel="stylesheet" href="/static/map.css">
+<script src="/static/map.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>{{ app_name }}</a>
+  <a href="/calendar">Calendar</a><a href="/">Collections</a><a href="/people">People</a><a href="/timeline">Timeline</a>
+</div></header>
+<main class="wrap atlas">
+  <div class="top"><div><p class="eyebrow">Photo locations · Offline</p><h1>Memory Map</h1></div>
+  <span>{{ count }} mapped memories · {{ groups|length }} approximate locations</span></div>
+  {% if unavailable %}<p>Location index unavailable for {{ unavailable|join(', ') }}.</p>{% endif %}
+  {% if groups %}
+  <div class="map-controls">
+    <button id="fit">Show all</button>
+    <button id="closer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button>
+    <label>Location <select id="place"><option value="">All locations</option>
+    {% for point, items in groups.items() %}<option value="{{ loop.index0 }}">{{ loop.index }} · {{ items[0].date[:10] or 'Undated' }} ({{ items|length }})</option>{% endfor %}
+    </select></label>
+  </div>
+  <canvas id="atlas" aria-label="Photo locations. Use the location menu to select a pin."></canvas>
+  <p class="map-note">Select a pin to see its photos. Drag to pan. Numbers count memories. GPS rounded to 0.001°. Geography by Natural Earth.</p>
+  <p role="status" id="map-status"></p>
+  {% from "memory.html" import memory %}
+  {% for point, items in groups.items() %}
+  <section data-lat="{{ point[0] }}" data-lon="{{ point[1] }}">
+    <h2>Location {{ loop.index }} · {{ items|length }}</h2>
+    <div class="day-list">{% for item in items %}{{ memory(item) }}{% endfor %}</div>
+  </section>
+  {% endfor %}
+  {% else %}<p>No mapped memories available.</p>{% endif %}
+  <p>Only photographs with indexed GPS metadata appear here. Map screenshots alone do not provide coordinates.</p>
+</main>
+</body></html>

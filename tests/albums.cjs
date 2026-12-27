@@ -14,7 +14,7 @@ sock=socket.socket()
 sock.bind(("127.0.0.1",0))
 port=sock.getsockname()[1]
 os.environ.update(APP_PORT=str(port),KEEPSAKES_MODE="local",APP_ENV="test")
-import app,timeline
+import app,timeline,json
 from datetime import datetime
 class FixedClock(datetime):
     @classmethod
@@ -46,6 +46,8 @@ for i,card in enumerate(cards,1):
     (root/f"site/thumbs/{i:012x}.jpg").write_bytes(base64.b64decode("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw=="))
     timeline.save(root,card,[dict(date=f"202{3+i}-01-0{i}T13:00:00", basis="Camera",
         title=f"Page {i}",path=f"item/{i:012x}/",image=f"thumbs/{i:012x}.jpg",status="")])
+    timeline.index_path(root,card).with_suffix(".locations.json").write_text(json.dumps(
+        dict(identity=card["identity"], source=card["timeline"], points={f"item/{i:012x}/":[10+i,20]})))
 personal(root,cards,Edit(port=9001,path="item/000000000001/",title="Saved one",action="save",favorite=True))
 async def run():
     server=uvicorn.Server(uvicorn.Config(app.app, log_level="error"))
@@ -82,6 +84,27 @@ async function check(browser,base,width) {
   await page.locator('.months a').nth(1).click();
   assert.equal(await page.locator('.dates a').count(),29);
   await page.getByText('No dated memories found for this day.').waitFor();
+  const outside=[];
+  const track=request=>{if(new URL(request.url()).origin!==base) outside.push(request.url());};
+  page.on('request',track);
+  const geography=page.waitForResponse(response=>response.url()===base+'/static/geography.json');
+  await page.goto(base+'/map');
+  assert.equal((await geography).status(),200);
+  const map=page.locator('#atlas');
+  await map.scrollIntoViewIfNeeded();
+  const box=await map.boundingBox();
+  await map.click({position:{x:box.width/2,y:42}});
+  await page.locator('#map-status').getByText(/1 of 2/).waitFor();
+  assert.equal(await page.locator('.atlas section:visible').count(),1);
+  await click('Zoom in');
+  await click('Zoom out');
+  await page.getByRole('combobox').selectOption('0');
+  await page.locator('.atlas section:visible').getByText('Page 1',{exact:true}).waitFor();
+  await click('Show all');
+  assert.equal(await page.locator('.atlas section:visible').count(),2);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  assert.deepEqual(outside,[]);
+  page.off('request',track);
   await page.goto(base+'/timeline');
   await page.locator('.moment-card button').first().click();
   await dialog.locator('input').fill('Travel');

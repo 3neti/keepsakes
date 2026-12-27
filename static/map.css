@@ -1,0 +1,10 @@
+.atlas { padding-bottom:44px }
+.atlas h1 { font-size:clamp(36px,5vw,64px) }
+.map-controls { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:12px }
+.map-controls button,.map-controls select { background:#fffefa; color:var(--green); font:inherit; border:1px solid #bbcaba; padding:8px 12px; border-radius:10px; min-width:44px }
+.map-controls label { margin-left:auto }
+.map-controls select { max-width:100% }
+#atlas { display:block; width:100%; height:clamp(350px,53vh,620px); background:#dcecf0; border-radius:16px; touch-action:none; cursor:grab }
+#atlas:active { cursor:grabbing }
+.map-note { color:var(--muted); font-size:14px }
+.atlas section h2 { margin:24px 0 12px; font-size:25px }

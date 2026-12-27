@@ -80,3 +80,8 @@
 
 !/templates/calendar.html
 !/templates/memory.html
+!/templates/map.html
+!/static/geography.json
+!/static/map.js
+!/static/map.css
+!/photo_locations.swift

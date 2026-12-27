@@ -39,7 +39,7 @@ async def check():
                 Settings({**os.environ, **invalid})
         import app
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app), base_url=origin) as client:
-            for path in ("/", "/people", "/albums", "/timeline", "/calendar", "/saved", "/auth/check", "/view/8772/", "/static/session.js"):
+            for path in ("/", "/people", "/albums", "/timeline", "/calendar", "/map", "/saved", "/auth/check", "/view/8772/", "/static/session.js"):
                 assert (await client.get(path, headers={"Authorization":"Bearer fake"})).status_code == 401
             assert (await client.get("/", headers={"Accept":"text/html"})).headers["location"] == "/auth/login"
             form = await client.get("/auth/login")

@@ -31,6 +31,24 @@ timeline={kind="album", source="private-manifest.json"}
                                         base_url="http://127.0.0.1:8780")
         self.addAsyncCleanup(self.client.aclose)
 
+    async def test_private_map_accepts_only_matching_timeline_links(self):
+        route = "item/123456abcdef/"
+        timeline.save(self.root, self.card, [dict(path=route, image="", date="", basis="Undated",
+                                                  title="Photo", status="")])
+        file = self.root / "timelines/9101.locations.json"
+        self.assertIn("No mapped memories", (await self.client.get("/map")).text)
+        data = dict(identity=self.card["identity"], source=self.card["timeline"], points={route: [12.34567, -45]})
+        file.write_text(json.dumps(data))
+        html = (await self.client.get("/map")).text
+        self.assertIn('data-lat="12.346"', html)
+        self.assertIn('/view/9101/' + route, html)
+        self.assertNotIn('12.34567', html)
+        self.assertNotIn('12.346', (await self.client.get("/timeline")).text)
+        for change in [dict(identity="old"), dict(points={route: [91, 2]}),
+                       dict(points={"https://outside.example/": [1, 2]}), dict(points={route: [True, 1]})]:
+            file.write_text(json.dumps(data | change))
+            self.assertIn("Location index unavailable", (await self.client.get("/map")).text)
+
     def test_claim_dates_and_no_contact_export(self):
         source = dict(reference="claim-000001", attempted_at="2025-12-31T16:02:03Z",
                       status="execution_failed", mobile="private-number")

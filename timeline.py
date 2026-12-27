@@ -145,6 +145,34 @@ def entries(root, cards):
     return sorted(events, key=lambda event: event["date"], reverse=True), unavailable
 
 
+def locations(root, cards):
+    groups = {}
+    unavailable = []
+    for card in cards:
+        try:
+            path = inside(root, f'timelines/{card["port"]}.locations.json')
+            data = json.loads(path.read_text())
+            if data["identity"] != card["identity"] or data["source"] != card["timeline"]:
+                raise ValueError("Stale map")
+            events, missing = entries(root, [card])
+            if missing:
+                raise ValueError("Missing timeline")
+            by_url = {event["url"]: event for event in events}
+            batch = []
+            for route, pair in data["points"].items():
+                if (not isinstance(pair, list) or len(pair) != 2 or
+                        not all(type(n) in (float, int) and -limit <= n <= limit
+                                for n, limit in zip(pair, (90, 180)))):
+                    raise ValueError("Invalid coordinates")
+                batch.append((tuple(round(n, 3) for n in pair), by_url[card["url"] + route]))
+        except (OSError, ValueError, TypeError, KeyError, AttributeError):
+            unavailable.append(card["title"])
+            continue
+        for point, event in batch:
+            groups.setdefault(point, []).append(event)
+    return groups, unavailable
+
+
 if __name__ == "__main__":
     import app
     os.umask(0o077)
