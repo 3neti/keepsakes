@@ -371,3 +371,15 @@ normalized). No runtime CDN is required. Uncached originals still require
 their configured media storage. Keep both the license and module when upgrading.
 Run node tests/gallery.cjs with Playwright and Chromium installed to exercise
 the viewer on synthetic pages at desktop and mobile widths.
+
+### Photo Memories layout
+
+Album and Compact use the same photo order, dates and links. The layout reads
+the dimensions of all thumbnails in a single photo-only grid and rearranges
+rows when its width changes. It leaves mixed timelines and other media grids
+alone. The original MkDocs layout is available without JavaScript.
+
+The bundled justified-layout 4.1.0 browser distribution has a module-local
+loader and a default export in static/justified-layout/layout.js. Its package
+metadata lists ISC while the distributed LICENSE file states MIT. The original
+copyright and license text are included in static/justified-layout/LICENSE.

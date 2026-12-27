@@ -58,3 +58,8 @@
 !/static/gallery.js
 !/static/gallery.css
 !/tests/gallery.cjs
+
+!/static/justified-layout/
+!/static/justified-layout/LICENSE
+!/static/justified-layout/layout.js
+!/static/album.js

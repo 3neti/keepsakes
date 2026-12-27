@@ -112,3 +112,13 @@ for (const item of items) {
     }
   });
 }
+
+// A mixed timeline, signature sheet or video section keeps its authored layout.
+const albums = [...document.querySelectorAll('article .album')];
+const group = albums.length === 1 && albums[0];
+if (group && group.children.length && 'ResizeObserver' in window &&
+    [...group.children].every(tile => tile.matches('a.tile.photos') && tile.querySelector('img.ks-zoom'))) {
+  import('./album.js').then(({layout}) => layout(group)).catch(() => {
+    // The original grid and image links work without the optional layout module.
+  });
+}

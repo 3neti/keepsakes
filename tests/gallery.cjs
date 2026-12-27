@@ -20,6 +20,10 @@ async function check(browser, width) {
   const page = await browser.newPage({viewport:{width, height:800}});
   page.setDefaultTimeout(4000);
   const full = [], errors = [];
+  const photos = Array.from({length: 16}, (_, i) =>
+    '<a class="tile photos" href="../item/' + String(i).padStart(12, '0') +
+    '/"><img src="' + i + 'thumb.jpg"><span>Date</span><small>Title</small></a>').join('');
+  const album = fixture.split('<article>')[0] + '<article class="md-typeset"><div class="album">' + photos + '</div></article>';
   page.on('pageerror', e => errors.push(e.message));
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -34,10 +38,10 @@ async function check(browser, width) {
     if (route.request().resourceType() === 'image') {
       const thumb = url.pathname.endsWith('thumb.jpg');
       if (!thumb) full.push(url.pathname);
-      const size = thumb ? 'width="50" height="50"' : 'width="1200" height="1800"';
+      const size = thumb ? (url.pathname.endsWith('1thumb.jpg') ? 'width="50" height="100"' : 'width="80" height="50"') : 'width="1200" height="1800"';
       return route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" ${size}><rect width="100%" height="100%" fill="blue"/></svg>`});
     }
-    return route.fulfill({contentType:'text/html',body:fixture});
+    return route.fulfill({contentType:'text/html',body:url.pathname.endsWith('/album/') ? album : fixture});
   });
   await page.goto(base+'/view/9101/photos/');
   assert.equal(await page.locator('.ks-zoom').count(),4);
@@ -62,6 +66,28 @@ async function check(browser, width) {
   await page.locator('.pswp__button--close').click();
   await page.locator('.photos span').click();
   assert.ok(page.url().endsWith('/item/aaaaaaaaaaaa/'));
+  await page.goto(base+'/view/9101/album/');
+  await page.locator('.ks-album').waitFor();
+  const geometry = () => page.locator('.ks-album').evaluate(group => {
+    const bounds = group.getBoundingClientRect();
+    const cards = [...group.children].map(card => card.getBoundingClientRect());
+    return {
+      height: bounds.height,
+      inside: cards.every(card => card.bottom <= bounds.bottom + 1 && card.right <= bounds.right + 1),
+      separate: cards.every((card,i) => !i || card.left >= cards[i-1].right-1 || card.top >= cards[i-1].bottom-1),
+      fit: [...group.querySelectorAll('img')].every(img => getComputedStyle(img).objectFit === 'contain')
+    };
+  });
+  const initial = await geometry();
+  assert.ok(initial.inside && initial.separate && initial.fit);
+  await page.getByRole('button',{name:'Compact'}).click();
+  const dense = await geometry();
+  assert.ok(dense.inside && dense.separate && dense.height < initial.height);
+  await page.locator('.ks-zoom').first().click();
+  await action.waitFor();
+  assert.equal(await action.textContent(), 'View item');
+  await page.keyboard.press('Escape');
+  await page.locator('.pswp').waitFor({state:'detached'});
   assert.deepEqual(errors,[]);
   await page.close();
   console.log('Gallery checks passed',width);

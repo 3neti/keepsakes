@@ -24,3 +24,7 @@
 !static/photoswipe/**
 !static/gallery.js
 !static/gallery.css
+
+!static/justified-layout/
+!static/justified-layout/**
+!static/album.js

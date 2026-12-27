@@ -14,3 +14,30 @@
 }
 .pswp__archive a:hover, .pswp__archive a:focus-visible { text-decoration: underline; }
 .pswp .pswp__button { color: white; }
+
+/* Photo Memories. Keep titles and date provenance outside the image. */
+.md-typeset .ks-density {
+  display:flex; width:fit-content; margin:0 0 16px auto; padding:3px;
+  border:1px solid #cbd7d3; border-radius:24px; background:#fff;
+}
+.ks-density button {
+  padding:8px 16px; border-radius:21px; color:#245049; cursor:pointer;
+  font:600 14px/1.25 system-ui,sans-serif;
+}
+.ks-density button:hover { background:#eef5f1 }
+.ks-density button[aria-pressed=true] { color:#fff; background:#15564d }
+.ks-density button:focus-visible,.ks-album .tile:focus-visible { outline:3px solid #ac651b; outline-offset:3px }
+.md-typeset .album.ks-album { display:block; position:relative; width:100%; min-width:0 }
+.md-typeset .ks-album .tile {
+  display:block; position:absolute; padding:0; background:transparent;
+  box-shadow:none; border-radius:0; margin:0; min-width:0;
+}
+.md-typeset .ks-album .tile img {
+  object-fit:contain; aspect-ratio:auto; margin:0; width:100%; max-height:none;
+  border-radius:9px; background:#e8eeeb;
+}
+.md-typeset .ks-album .tile span,.md-typeset .ks-album .tile small {
+  padding-inline:2px; line-height:1.35; font-size:13px;
+}
+.md-typeset .ks-album .tile span { margin-top:6px; font-size:14px; font-weight:600 }
+.md-typeset .ks-album .tile:hover span { color:#006c60; text-decoration:underline }
