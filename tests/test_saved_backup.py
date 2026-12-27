@@ -1,0 +1,49 @@
+import sqlite3
+import subprocess
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+
+from personal import Edit, personal
+from saved_backup import backup, recover
+
+
+class BackupTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.key = self.root / "key"
+        subprocess.run(["age-keygen", "-o", self.key], check=True, stderr=subprocess.DEVNULL)
+
+    def test_round_trip_with_live_wal_and_older_snapshot(self):
+        cards = [dict(identity="demo", port=8080, title="Demo", search="site/search/index.json")]
+        (self.root / "site").mkdir()
+        (self.root / "site/index.html").touch()
+        item = personal(self.root, cards, Edit(action="save", port=8080, favorite=True,
+                                              note="private memo", tags=["Trip", "日"]))
+        with closing(sqlite3.connect(self.root / "personal.sqlite3")) as db:
+            db.execute("PRAGMA journal_mode=WAL")
+            first, count = backup(self.root, self.key)
+            self.assertEqual(count, 1)
+            db.execute("UPDATE saved SET note='new note'")
+            db.commit()
+            second, _ = backup(self.root, self.key)
+        self.assertNotEqual(first, second)
+        for archive, note in [(first, "private memo"), (second, "new note")]:
+            folder = self.root / archive.stem
+            restored, count = recover(archive, self.key, folder)
+            self.assertEqual(restored.stat().st_mode & 0o777, 0o600)
+            self.assertEqual(personal(folder, cards, Edit(action="list")), [dict(item, note=note)])
+            with self.assertRaises(FileExistsError):
+                recover(archive, self.key, folder)
+        second.write_bytes(second.read_bytes()[:-20])
+        with self.assertRaises(subprocess.CalledProcessError):
+            recover(second, self.key, self.root / "broken")
+        self.assertFalse((self.root / "broken").exists())
+
+    def test_missing_database_does_not_create_one(self):
+        with self.assertRaises(sqlite3.OperationalError):
+            backup(self.root, self.key)
+        self.assertFalse((self.root / "personal.sqlite3").exists())

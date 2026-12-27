@@ -68,3 +68,26 @@ Keep private files, credentials and generated sites outside this checkout.
 Never expose this service through a public tunnel.
 
 Run tests with `.venv/bin/python -m unittest discover -s tests`.
+
+## Saved pages backup
+
+Install age and age-keygen on your PATH for backups and the recovery tests.
+Keep a separate protected copy of your age identity. Losing it makes these
+snapshots inaccessible. The default library directory is ~/InstanceKeepsakes.
+
+Run after changing favorites, notes or tags. Each manual run creates a new
+encrypted companion file under recovery/ and tests decryption, SQLite integrity
+and byte equality before publishing the file locally.
+
+```sh
+python3 saved_backup.py --identity /path/to/recovery.agekey
+python3 saved_backup.py --identity /path/to/recovery.agekey --recover /path/to/snapshot.sqlite3.age
+```
+
+Recovery leaves a verified plaintext personal.sqlite3 inside a new owner-only
+folder under recovery/. It never replaces live edits. To use a recovered copy,
+stop the library, preserve the current database and any SQLite sidecars together
+elsewhere, place the recovered database beside library.toml and restart.
+Keep the original collection index paths and page URLs for saved links.
+Snapshots contain only the database. Store encrypted copies separately from
+the identity. No automatic upload, schedule or deletion is configured.
