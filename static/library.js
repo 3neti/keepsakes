@@ -64,8 +64,9 @@ function update(start = 0) {
   }
   grid.hidden = active && !matches;
   results.hidden = !active;
-  byId('anniversary').hidden = active;
-  title.textContent = active ? 'Search results' : 'Collections';
+  byId('dashboard-panels').hidden = active;
+  document.querySelector('.collection-heading').hidden = active;
+  title.textContent = active ? 'Search results' : 'Your library';
   hits.replaceChildren();
   byId('pager').hidden = true;
   if (!active) {

@@ -7,6 +7,7 @@ import os
 import re
 import sqlite3
 import tomllib
+from contextlib import closing
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from functools import partial
@@ -195,6 +196,22 @@ if settings.cloud and not settings.herd:
         raise ValueError("Configure at least one collection")
 
 
+def library_counts(data):
+    file = data / "personal.sqlite3"
+    sections = ("people", "places", "albums", "stories")
+    if file.is_symlink():
+        return {}
+    if not file.exists():
+        return dict.fromkeys(sections, 0)
+    try:
+        with closing(sqlite3.connect(file.absolute().as_uri() + "?mode=ro", uri=True, timeout=0.5)) as db:
+            tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            return {name: db.execute(f"SELECT count(*) FROM {name}").fetchone()[0] if name in tables else 0
+                    for name in sections}
+    except (OSError, sqlite3.Error):
+        return {}
+
+
 def on_this_day(cards, today):
     events, unavailable = timeline.entries(CATALOG.parent, cards)
     stamp = today.isoformat()
@@ -204,7 +221,13 @@ def on_this_day(cards, today):
         celebrations = birthdays(settings.data, today)
     except (sqlite3.Error, OSError):
         celebrations = None
-    return dict(label=today.strftime("%B %d").replace(" 0", " "), memories=memories,
+    upcoming = None
+    if not memories and not unavailable:
+        dates = {event["date"][5:10] for event in events if event["date"] and event["date"][5:10] != stamp[5:]}
+        if dates:
+            month, day = map(int, min(dates, key=lambda d: (d < stamp[5:], d)).split("-"))
+            upcoming = dict(month=month, day=day, label=f"{calendar.month_name[month]} {day}")
+    return dict(upcoming=upcoming, label=today.strftime("%B %d").replace(" 0", " "), memories=memories,
                 birthdays=celebrations, unavailable=unavailable)
 
 
@@ -220,8 +243,10 @@ async def library():
         statuses = await asyncio.gather(*(asyncio.to_thread(viewer_online, c["port"]) for c in cards))
     for card, online in zip(cards, statuses):
         card["online"] = online
-    day = await asyncio.to_thread(on_this_day, cards, datetime.now(ZoneInfo("Asia/Manila")).date())
-    return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day)
+    day, counts = await asyncio.gather(
+        asyncio.to_thread(on_this_day, cards, datetime.now(ZoneInfo("Asia/Manila")).date()),
+        asyncio.to_thread(library_counts, settings.data))
+    return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day, counts=counts)
 
 
 @app.get("/map", response_class=HTMLResponse)

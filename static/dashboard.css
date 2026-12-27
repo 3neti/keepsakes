@@ -1,0 +1,51 @@
+.dashboard .bar { min-height:74px }
+.dashboard .bar nav,.daily-links,.collection-heading { display:flex; align-items:center; flex-wrap:wrap; gap:12px 26px }
+.dashboard .bar nav { font-size:15px; font-weight:550 }
+.dashboard .top { margin:36px 0 24px; align-items:center }
+.dashboard h1 { font-size:clamp(40px,5vw,58px) }
+.dashboard .search { margin:0 }
+#dashboard-panels { display:grid; grid-template-columns:1.42fr 1fr; gap:20px }
+.dashboard #anniversary { display:flex; flex-direction:column; justify-content:center; margin:0; border:1px solid #e3dac2; border-radius:18px; padding:clamp(22px,3vw,36px); background:#f8eed7 }
+.dashboard #anniversary.quiet { background:linear-gradient(90deg,#fcf2db 12%,#fcf2dbed 39%,transparent 75%),url(lake.svg) center/cover }
+.dashboard .day-heading { margin-bottom:0 }
+.dashboard #day-title { font-size:clamp(34px,4vw,48px); color:#183f35 }
+.dashboard .quiet > p { max-width:27ch; margin:14px 0 0 }
+.dashboard .featured + .shelves { align-self:start }
+.dashboard .day-list { grid-template-columns:1fr; gap:8px; margin-top:16px }
+.dashboard .day-item { padding:9px 14px }
+.dashboard .day-item img { width:64px; height:60px }
+.dashboard .birthdays { margin:12px 0 0; background:#fffaf0 }
+.daily-links { margin-top:22px; font-size:14px; gap:10px 16px; font-weight:600 }
+.daily-links a { background:#fffaf0; padding:9px 14px; border-radius:10px }
+.daily-links a:first-child { color:white; background:var(--green) }
+.shelves { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-self:stretch }
+.shelves a { display:grid; grid-template-columns:1fr auto; padding:18px 20px; background:#fffefa; border-radius:15px; border:1px solid var(--line) }
+.shelves a:hover { text-decoration:none; border-color:var(--green) }
+.shelves svg { width:26px; height:26px; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round }
+.shelves a:nth-child(2) svg,.shelves a:nth-child(3) svg { color:#a55c32 }
+.shelves span { grid-column:1/-1; font:26px var(--serif); letter-spacing:-.035em; margin-top:10px }
+.shelves b { grid-column:2; grid-row:1; font-weight:400; color:var(--muted) }
+.shelves small { grid-column:1/-1; margin-top:2px; color:var(--muted) }
+.collection-heading { margin:32px 0 18px; justify-content:space-between }
+.collection-heading h2 { margin:0 }
+.collection-heading a { font-size:14px }
+.dashboard .grid { gap:20px }
+@media(max-width:930px) {
+  #dashboard-panels { grid-template-columns:1fr }
+  .shelves { grid-template-columns:repeat(4,1fr) }
+  .shelves a { padding:14px }
+  .dashboard .bar nav { gap:16px }
+}
+@media(max-width:740px) {
+  .dashboard .bar .brand { width:auto }
+  .dashboard .bar { justify-content:space-between }
+  .dashboard .bar nav { order:3; width:100%; justify-content:space-between; font-size:14px; gap:8px }
+  .dashboard .top { align-items:stretch; margin:24px 0 18px; gap:14px }
+  .shelves { grid-template-columns:1fr 1fr; gap:10px }
+  .shelves span { font-size:23px }
+  .dashboard #anniversary.quiet { background:linear-gradient(90deg,#fcf2db 0%,#fcf2dbe8 44%,#fcf2db33 90%),url(lake.svg) 82% center/cover }
+  .dashboard .quiet > p { max-width:21ch }
+  .daily-links { gap:8px; font-size:13px }
+  .daily-links a { padding:8px 10px }
+  .collection-heading { gap:8px }
+}

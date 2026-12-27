@@ -92,3 +92,5 @@
 !/static/stories.js
 !/templates/stories.html
 !/static/story-print.css
+!/static/dashboard.css
+!/static/lake.svg

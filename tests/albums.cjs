@@ -74,13 +74,19 @@ async function check(browser,base,width) {
   const dialog=page.locator('dialog');
   await page.goto(base+'/');
   const daily = page.locator('#anniversary');
+  const shelves=page.getByRole('navigation',{name:'Personal library'});
+  assert.deepEqual(await shelves.locator('a').evaluateAll(nodes=>nodes.map(a=>a.pathname)),
+    ['/people','/places','/albums','/stories']);
+  await page.getByRole('heading',{name:'Your library'}).waitFor();
   await daily.getByText('Page 2',{exact:true}).waitFor();
   assert.equal(await daily.locator('.day-item').count(),1);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
   await page.getByRole('searchbox').fill('test');
   await daily.waitFor({state:'hidden'});
+  assert.equal(await shelves.isVisible(),false);
   await page.getByRole('searchbox').fill('');
   await daily.waitFor();
+  await shelves.waitFor();
   await daily.getByText('Memory Calendar →').click();
   await page.locator('#selected').getByText('Page 2',{exact:true}).waitFor();
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);

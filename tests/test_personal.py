@@ -132,6 +132,25 @@ search="site/search/search_index.json"
         self.assertEqual(response.status_code, expected, response.text)
         return response.json() if expected == 200 else None
 
+    async def test_dashboard_private_counts_and_calendar_wrap(self):
+        await self.person("create", name="Private profile")
+        await self.album("create", name="Private album")
+        with patch.object(app, "viewer_online", return_value=True), patch.object(app, "datetime") as clock:
+            clock.now.return_value.date.return_value = date(2026, 12, 31)
+            events = [{"date": day} for day in ("2024-05-01", "", "2025-01-02")]
+            with patch.object(timeline, "entries", return_value=(events, [])):
+                html = (await self.client.get("/")).text
+            self.assertIn("Explore January 2", html)
+            self.assertIn("1 profile", html)
+            self.assertIn("1 album", html)
+            self.assertNotIn("Private profile", html)
+            self.assertNotIn("Private album", html)
+            self.assertIn("Write a story", html)
+            with patch.object(app.sqlite3, "connect", side_effect=app.sqlite3.OperationalError):
+                html = (await self.client.get("/")).text
+                self.assertIn("Open people", html)
+                self.assertIn("Birthdays are temporarily unavailable", html)
+
     async def test_home_anniversaries(self):
         with patch.object(app, "viewer_online", return_value=True), patch.object(app, "datetime") as clock:
             clock.now.return_value.date.return_value = date(2025, 2, 28)
