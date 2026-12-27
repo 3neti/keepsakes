@@ -8,12 +8,15 @@
 
 {% if cloud %}<script src="/static/session.js" defer></script>{% endif %}
 <link rel="stylesheet" href="/static/map.css">
+<link rel="stylesheet" href="/static/albums.css">
+<script src="/static/albums.js" defer></script>
+<script src="/static/places.js" defer></script>
 <script src="/static/map.js" defer></script>
 </head>
 <body>
 <header><div class="wrap bar">
   <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>{{ app_name }}</a>
-  <a href="/calendar">Calendar</a><a href="/">Collections</a><a href="/people">People</a><a href="/timeline">Timeline</a>
+  <a href="/calendar">Calendar</a><a href="/">Collections</a><a href="/places">Places</a> <a href="/people">People</a><a href="/timeline">Timeline</a>
 </div></header>
 <main class="wrap atlas">
   <div class="top"><div><p class="eyebrow">Photo locations · Offline</p><h1>Memory Map</h1></div>
@@ -32,7 +35,7 @@
   <p role="status" id="map-status"></p>
   {% from "memory.html" import memory %}
   {% for point, items in groups.items() %}
-  <section data-lat="{{ point[0] }}" data-lon="{{ point[1] }}">
+  <section data-pin="{{ pin_id(point) }}" data-lat="{{ point[0] }}" data-lon="{{ point[1] }}">
     <h2>Location {{ loop.index }} · {{ items|length }}</h2>
     <div class="day-list">{% for item in items %}{{ memory(item) }}{% endfor %}</div>
   </section>

@@ -5,6 +5,8 @@ import unittest
 from contextlib import closing
 from pathlib import Path
 
+from places import PlaceEdit, places, pin_id
+import timeline
 from people import PersonEdit, people
 from albums import albums, AlbumEdit
 from personal import Edit, personal
@@ -57,6 +59,25 @@ class BackupTests(unittest.TestCase):
         restored = albums(self.root, cards, AlbumEdit(action="show", album=album["id"]), folder)
         self.assertEqual(restored["name"], "Trip")
         self.assertEqual(restored["items"][0]["url"], "/view/8080/")
+
+    def test_places_restore_pin_and_manual_links(self):
+        card = dict(identity="photos", port=8100, title="Photos", search="site/search/index.json",
+                    url="/view/8100/", timeline=dict(kind="album", source="example.json"))
+        (self.root / "site").mkdir()
+        (self.root / "site/index.html").touch()
+        path = "item/000000000001/"
+        timeline.save(self.root, card, [dict(path=path, image="", title="Photo", date="", basis="Undated", status="")])
+        (self.root / "timelines/8100.locations.json").write_text(
+            '{"identity":"photos","source":{"kind":"album","source":"example.json"},"points":{"item/000000000001/":[1,2]}}')
+        created = places(self.root, [card], PlaceEdit(action="create", name="Park", memories="Walks",
+                                                     pin=pin_id((1, 2)), port=8100, title="Manual page"))
+        archive, _ = backup(self.root, self.key)
+        folder = self.root / "recovered-places"
+        recover(archive, self.key, folder)
+        result = places(self.root, [card], PlaceEdit(action="show", place=created["id"]), folder)
+        self.assertEqual((result["name"], result["memories"]), ("Park", "Walks"))
+        self.assertEqual(result["items"][0]["title"], "Manual page")
+        self.assertEqual(result["photos"][0]["url"], "/view/8100/" + path)
 
     def test_people_and_link_context_restore(self):
         cards = [dict(identity="sample", port=8100, title="Photos", search="site/search/index.json", url="/view/8100/")]

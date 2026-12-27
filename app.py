@@ -24,6 +24,7 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 from fastapi import Response
 from personal import Edit, personal
 from albums import AlbumEdit, albums
+from places import PlaceEdit, places, pin_id
 from people import PersonEdit, birthdays, people
 from settings import Settings, environment
 from library_search import LibrarySearch
@@ -165,6 +166,7 @@ def decorate(content, display=None):
     assets += (b'<link rel="stylesheet" href="/static/personal.css">'
                b'<link rel="stylesheet" href="/static/albums.css">'
                b'<script defer src="/static/albums.js"></script>'
+               b'<script defer src="/static/places.js"></script>'
                b'<script defer src="/static/people.js"></script>'
                b'<script defer src="/static/personal.js"></script>')
     if "lightbox" in display["widgets"]:
@@ -228,7 +230,7 @@ def memory_map():
     except (OSError, KeyError, ValueError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
     groups, unavailable = timeline.locations(CATALOG.parent, cards)
-    return templates.get_template("map.html").render(groups=groups, unavailable=unavailable,
+    return templates.get_template("map.html").render(groups=groups, pin_id=pin_id, unavailable=unavailable,
                                                       count=sum(map(len, groups.values())))
 
 
@@ -310,6 +312,12 @@ async def people_page():
     return templates.get_template("people.html").render(sources=sources)
 
 
+@app.get("/places", response_class=HTMLResponse)
+async def place_directory():
+    return templates.get_template("places.html").render()
+
+
+@app.post("/places")
 @app.post("/people")
 @app.post("/albums")
 @app.post("/personal")
@@ -318,7 +326,7 @@ async def annotations(request: Request):
             or request.headers.get("content-type", "").split(";")[0] != "application/json"):
         return PlainTextResponse("Invalid origin or format", status_code=403)
     try:
-        model, handler = {"/people": (PersonEdit, people), "/albums": (AlbumEdit, albums),
+        model, handler = {"/places": (PlaceEdit, places), "/people": (PersonEdit, people), "/albums": (AlbumEdit, albums),
                           "/personal": (Edit, personal)}[request.scope["path"]]
         edit = model.model_validate_json(await request.body())
     except ValueError:

@@ -85,3 +85,6 @@
 !/static/map.js
 !/static/map.css
 !/photo_locations.swift
+!/places.py
+!/static/places.js
+!/templates/places.html

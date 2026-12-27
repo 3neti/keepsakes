@@ -167,7 +167,7 @@ presentation={layout="standard", widgets=["saved"]}
     def test_cloud(self):
         proc = self.start()
         get = self.client.get
-        for path in ["/people", "/albums", "/timeline", "/calendar", "/map", "/saved", "/static/library.js", "/view/9101/example.jpg"]:
+        for path in ["/people", "/albums", "/timeline", "/calendar", "/map", "/places", "/saved", "/static/library.js", "/view/9101/example.jpg"]:
             self.assertEqual(get(path).status_code, 401)
         for bad in [dict(email_verified=False), dict(email="other@example.org"),
                     dict(exp=1), dict(aud="other"), dict(iss="https://other.example.org")]:

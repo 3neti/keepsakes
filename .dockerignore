@@ -46,3 +46,6 @@
 !static/geography.json
 !static/map.js
 !static/map.css
+!places.py
+!static/places.js
+!templates/places.html

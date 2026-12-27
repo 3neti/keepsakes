@@ -30,6 +30,7 @@
     };
     window.KeepsakeAlbums?.button(actions, page);
     window.KeepsakePeople?.button(actions, page);
+    window.KeepsakePlaces?.button(actions, page);
     if (item.thumb) {
       const img = add(link, 'img');
       img.loading = 'lazy';

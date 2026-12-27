@@ -182,6 +182,28 @@ search="site/search/search_index.json"
         for query in ("month=0", "month=13", "month=2&day=30", "month=4&day=31", "day=0"):
             self.assertEqual((await self.client.get("/calendar?" + query)).status_code, 400)
 
+    async def test_places_manual_links_and_conflicts(self):
+        async def change(action, expected=200, **values):
+            response = await self.client.post("/places", json=dict(action=action, **values))
+            self.assertEqual(response.status_code, expected, response.text)
+            return response.json()
+        await change("create", 404, pin="unknown", name="Park")
+        await change("create", 404, port=8101, path="../outside", name="Park")
+        place = await change("create", name="Park", port=8101, memories="First visit")
+        await change("create", 409, name=" park ")
+        key = dict(place=place["id"], version=place["version"])
+        edited = await change("add", **key, port=8102)
+        await change("delete", 409, **key)
+        profile = await change("show", place=place["id"])
+        self.assertEqual(len(profile["items"]), 2)
+        self.assertFalse(profile["photos"])
+        self.assertEqual(profile["memories"], "First visit")
+        self.assertNotIn("memories", (await change("list"))[0])
+        other = await change("create", name="Home")
+        await change("remove", 404, place=other["id"], version=other["version"], member=profile["items"][0]["id"])
+        await change("delete", place=place["id"], version=edited["version"])
+        self.assertEqual((self.root / "site/index.html").read_text(), "original")
+
     async def test_manual_people_cross_archive_links(self):
         saved = (await self.post(note="Unchanged", favorite=True)).json()
         album = await self.album("create", name="Trip", port=8101)

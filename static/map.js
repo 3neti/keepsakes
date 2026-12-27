@@ -120,11 +120,16 @@
     select(pin.items);
   };
   new ResizeObserver(()=>{
+    const initial=!width;
     width=canvas.clientWidth; height=canvas.clientHeight;
     const ratio=Math.min(devicePixelRatio,2);
     canvas.width=width*ratio; canvas.height=height*ratio;
     ctx.setTransform(ratio,0,0,ratio,0,0);
     fit();
+    if (initial && location.hash) {
+      const point=points.find(p=>p.section.dataset.pin===location.hash.slice(1));
+      if (point) {menu.value=String(point.index);menu.onchange();}
+    }
   }).observe(canvas);
   try {
     const response=await fetch('/static/geography.json',{redirect:'error'});
