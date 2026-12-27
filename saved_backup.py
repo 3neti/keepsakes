@@ -41,7 +41,7 @@ def recover(archive, identity, destination):
         raise
 
 
-def backup(root, identity):
+def backup(root, identity, *, unchanged=None):
     root = root.resolve()
     recovery = root / "recovery"
     recovery.mkdir(mode=0o700, exist_ok=True)
@@ -57,6 +57,8 @@ def backup(root, identity):
                 live.backup(target)
                 target.execute("PRAGMA journal_mode=DELETE")
         count = inspect(snapshot)
+        if unchanged and unchanged(digest(snapshot)):
+            return None, count
         encrypted = work / "snapshot.age"
         subprocess.run(["age", "-r", recipient, "-o", encrypted, snapshot], check=True)
         encrypted.chmod(0o600)

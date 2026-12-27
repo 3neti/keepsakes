@@ -22,3 +22,5 @@
 !/tests/test_personal.py
 !/saved_backup.py
 !/tests/test_saved_backup.py
+!/saved_sync.py
+!/tests/test_saved_sync.py

@@ -91,3 +91,27 @@ elsewhere, place the recovered database beside library.toml and restart.
 Keep the original collection index paths and page URLs for saved links.
 Snapshots contain only the database. Store encrypted copies separately from
 the identity. No automatic upload, schedule or deletion is configured.
+
+## Scheduled encrypted copies
+
+Use a separate Python environment with boto3 (tested with 1.45.8), age and
+age-keygen. Supply an owner-only credentials file containing a bucket-limited
+Spaces key ID and secret on separate lines. Protect the recovery identity
+independently and test its recovery away from the live database.
+
+```sh
+python3 saved_sync.py --identity /private/recovery.agekey \
+  --credentials /private/spaces --region REGION --bucket BUCKET
+```
+
+Run at login and hourly using a user LaunchAgent with absolute executable
+and file paths and a PATH containing age. Check the first run before scheduling.
+The job snapshots the live database and skips unchanged snapshots after a
+verified transfer. Only encrypted database snapshots are uploaded under saved/.
+A private conditional PUT is followed by download, byte comparison, decryption
+and SQLite verification. Failed checks leave a pending job for the next run.
+After an interrupted transfer, newer edits are captured on the run after retry.
+The latest receipt is recovery/saved-sync.json. Keep the local recovery directory
+private. No automatic pruning or remote deletion occurs. Unchanged runs do
+not audit continued remote availability. Download the encrypted object and
+use saved_backup.py --recover to restore a separate copy.
