@@ -279,13 +279,45 @@ The launcher checks the pinned key against the local issuer and refuses a mismat
 
 The real gateway listens on 127.0.0.1:19445. Switch the Herd proxy after
 starting it with `herd proxy keepsakes http://127.0.0.1:19445 --secure`.
-The identity proxy stays on 19443. The earlier 19444 route serves only
+Use 19443 only for disposable rehearsals. The persistent provider uses 19446. The earlier 19444 route serves only
 the rehearsal. The old notebook URL returns to the library homepage after login.
 Do not switch back to the automated Herd test while using the enrolled realm.
 The direct integration suite uses separate ports.
 
-The local development identity service is temporary. Stopping the original
-interactive lab or Docker removes the enrollment, and a replacement needs
-new MFA enrollment and independent key verification. The two library interfaces
+The interactive lab is temporary. A persistent installation uses the separate
+PostgreSQL-backed identity service described below. The two library interfaces
 share edits. Signing out of Herd leaves the separate localhost viewers accessible
 to local processes and users. Do not publish the local ports or the lab gateway.
+
+## Persistent macOS startup
+
+For an already provisioned Mac, use the user LaunchAgent to start Herd,
+Docker Desktop, the local library, identity and the authenticated gateway
+at graphical login. The app requires an enrolled realm and verified issuer
+pin. It never provisions a new identity or silently accepts a different key.
+
+The two existing containers share the dedicated keepsakes-private network.
+The keepsakes-db PostgreSQL 17 service has no published ports and mounts
+the keepsakes-pg17 volume at /var/lib/postgresql/data. The keepsakes-identity
+service uses this database and publishes HTTPS only at 127.0.0.1:19446.
+Herd proxies keepsakes-id.test there and keepsakes.test to 127.0.0.1:19445.
+Private database credentials, TLS files, the catalog and saved annotations
+stay outside this repository. Never prune the identity volume. Back up the
+database separately from Saved pages.
+
+After provisioning, install once as the Mac user from this checkout.
+
+```sh
+.venv/bin/python desktop.py --install
+launchctl bootstrap "gui/$(id -u)" ~/Library/LaunchAgents/local.keepsakes.desktop.plist
+launchctl print "gui/$(id -u)/local.keepsakes.desktop"
+```
+
+The agent checks every 15 seconds, waits for PostgreSQL health and issuer
+discovery, and reuses active viewers. Logs are under ~/InstanceKeepsakes in
+desktop.log and desktop-errors.log. If Docker Desktop is quit while logged
+in, reopen it to resume the identity services. An in-memory web session can
+expire on restart. The database preserves password and MFA enrollment.
+To suspend supervision, run
+`launchctl bootout "gui/$(id -u)/local.keepsakes.desktop"` before stopping
+the dedicated containers. This does not disable the separate backup job.

@@ -3,6 +3,10 @@ set -euo pipefail
 umask 077
 cd "${0:A:h}"
 export PATH="/opt/homebrew/bin:/usr/local/bin:$PATH"
+if [[ -f "$HOME/InstanceKeepsakes/identity/pg/keycloak.conf" ]]; then
+  echo "The persistent Keepsakes identity is configured. Open https://keepsakes.test/ instead."
+  exit 0
+fi
 export PYTHONPATH="$PWD"
 export KEEPSAKES_HERD_LAB=1
 docker info --format '{{.ServerVersion}}' >/dev/null || { echo "Start Docker Desktop first."; exit 1; }

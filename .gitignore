@@ -43,3 +43,5 @@
 !/oidc_gateway.py
 !/tests/test_herd.py
 !/Start-Herd-Library.command
+!/desktop.py
+!/tests/test_desktop.py
