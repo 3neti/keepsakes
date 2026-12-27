@@ -122,3 +122,8 @@ if (group && group.children.length && 'ResizeObserver' in window &&
     // The original grid and image links work without the optional layout module.
   });
 }
+
+const article = document.querySelector('article.md-content__inner');
+if (article && article.querySelector('table, .evidence-preview, .tiles figure')) {
+  import('./journal.js').then(({journal}) => journal(article));
+}

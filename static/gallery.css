@@ -41,3 +41,81 @@
 }
 .md-typeset .ks-album .tile span { margin-top:6px; font-size:14px; font-weight:600 }
 .md-typeset .ks-album .tile:hover span { color:#006c60; text-decoration:underline }
+
+/* Redemption journals. The source tables and evidence links stay available. */
+[data-ks-journal] {
+  --ks-ink:#17433e; --ks-paper:#f3f7f5; --ks-line:#d6e2dc; --ks-muted:#50675f;
+}
+.md-typeset .ks-finance {
+  margin:1rem 0 1.3rem; padding:18px; background:var(--ks-paper); color:var(--ks-ink);
+  border:1px solid var(--ks-line); border-radius:15px;
+}
+.md-typeset .ks-finance h2 {
+  margin:0 0 14px; font:600 19px/1.25 Georgia,serif; color:inherit;
+}
+.md-typeset .ks-finance dl {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,155px),1fr));
+  margin:0; gap:16px;
+}
+.md-typeset .ks-finance dt { margin:0; font:500 13px/1.4 system-ui; color:var(--ks-muted) }
+.md-typeset .ks-finance dd {
+  margin:4px 0 0; font:600 18px/1.35 system-ui; font-variant-numeric:tabular-nums; overflow-wrap:anywhere;
+}
+.md-typeset .ks-finance dd.ks-missing { font-size:15px }
+.md-typeset .ks-sort-note { color:var(--ks-muted); font:500 13px/1.4 system-ui; margin:12px 0 6px }
+.md-typeset [data-ks-ledger] .ks-sort {
+  display:flex; align-items:center; gap:6px; color:inherit; font:inherit;
+  white-space:nowrap; cursor:pointer; min-height:36px; text-align:left;
+}
+.ks-sort::after { content:'↕'; opacity:.65 }
+[aria-sort=ascending] .ks-sort::after { content:'↑'; opacity:1 }
+[aria-sort=descending] .ks-sort::after { content:'↓'; opacity:1 }
+.md-typeset [data-ks-ledger] .ks-sort:is(:hover,:focus-visible) { text-decoration:underline; text-underline-offset:4px }
+.md-typeset [data-ks-ledger] .ks-sort:focus-visible { outline:2px solid currentColor }
+.md-typeset table[data-ks-ledger]:not([class]) th {
+  background:#e7f1ec; color:var(--ks-ink); padding-block:6px; vertical-align:middle;
+}
+.md-typeset table[data-ks-ledger]:not([class]) td { vertical-align:middle; font-variant-numeric:tabular-nums }
+.md-typeset table[data-ks-ledger] tr[hidden] { display:none }
+.ks-money { white-space:nowrap; text-align:right; font-weight:600 }
+.ks-missing { color:var(--ks-muted); font-weight:400 }
+.ks-state,.ks-kind {
+  display:inline-block; background:#e9eef2; color:#34465a; padding:4px 9px;
+  border-radius:12px; font:600 12px/1.35 system-ui; white-space:nowrap;
+}
+.ks-positive { color:#11513b; background:#d9f2e5 }
+.ks-negative { color:#902e23; background:#fce5df }
+.ks-pending { color:#75470a; background:#fff0cc }
+.ks-evidence-strip {
+  display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr)); gap:14px;
+  margin:1rem 0; align-items:start;
+}
+.md-typeset .ks-evidence-strip .ks-evidence,
+.md-typeset .grid.cards li.ks-evidence,
+.md-typeset .album .tiles figure.ks-evidence {
+  border-radius:14px; border:1px solid var(--ks-line); padding:14px; margin:0;
+  background:var(--ks-paper); color:var(--ks-ink); min-width:0; overflow-wrap:anywhere;
+}
+.md-typeset .ks-evidence-strip .ks-evidence > :first-child { margin:0; font-size:16px; font-weight:600 }
+.md-typeset .ks-evidence p { font-size:14px; margin:.5rem 0 }
+.md-typeset .ks-evidence > :last-child { margin-bottom:0 }
+.md-typeset .ks-evidence img.ks-zoom {
+  display:block; width:100%; height:clamp(180px,24vw,255px); object-fit:contain;
+  border:0; background:white; border-radius:8px; margin:0;
+}
+.md-typeset .ks-evidence details { margin:.6rem 0 0; font-size:12px }
+.md-typeset .ks-evidence .ks-kind { background:#e1ece7; color:var(--ks-ink); margin-bottom:10px; white-space:normal }
+.md-typeset .ks-evidence figcaption { margin:10px 0 0; text-align:left }
+@media(max-width:560px) {
+  .md-typeset .ks-finance { padding:14px }
+  .md-typeset .ks-finance dl { grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px 8px }
+  .md-typeset .ks-finance dd { font-size:16px }
+  .md-typeset .ks-evidence img.ks-zoom { height:225px }
+}
+.md-typeset [data-ks-ledger] td:has(.ks-pesos) { color:var(--ks-muted); font-weight:400; font-size:12px }
+.md-typeset .ks-pesos { display:block; color:var(--ks-ink); font-weight:600; font-size:15px }
+.md-typeset .album .wide .md-typeset__scrollwrap { margin-inline:0 }
+.md-typeset .album .wide .md-typeset__table { display:block; padding:0 }
+.md-typeset .album .wide:has(.md-typeset__scrollwrap) { overflow:visible }
+.md-typeset .album .wide .md-typeset__scrollwrap { overflow-x:auto }
+.md-typeset [data-ks-ledger] .ks-money { font-variant-numeric:tabular-nums }

@@ -63,3 +63,5 @@
 !/static/justified-layout/LICENSE
 !/static/justified-layout/layout.js
 !/static/album.js
+!/static/journal.js
+!/tests/journal.cjs

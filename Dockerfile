@@ -9,7 +9,7 @@ ENV APP_ENV=production PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 KEEPSAKES_MO
 COPY app.py settings.py personal.py library_search.py cloud_view.py saved_backup.py saved_sync.py backup_worker.py ./
 COPY static/photoswipe/ static/photoswipe/
 COPY static/justified-layout/ static/justified-layout/
-COPY static/album.js static/
+COPY static/album.js static/journal.js static/
 COPY static/gallery.js static/gallery.css static/
 COPY static/library.css static/library.js static/covers.svg static/session.js static/personal.css static/personal.js static/
 COPY templates/library.html templates/saved.html templates/

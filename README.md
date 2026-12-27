@@ -383,3 +383,17 @@ The bundled justified-layout 4.1.0 browser distribution has a module-local
 loader and a default export in static/justified-layout/layout.js. Its package
 metadata lists ISC while the distributed LICENSE file states MIT. The original
 copyright and license text are included in static/justified-layout/LICENSE.
+
+### Redemption journals
+
+X-Change and Redeem-X use the existing archive HTML. Click a transaction
+column heading to cycle through ascending, descending and original order.
+Sorting applies only to the current table, including hidden filter rows.
+Missing amounts sort last. PHP minor units retain their source value with
+an exact peso equivalent above it. Claim and voucher summaries repeat
+recorded amounts without recalculating payouts or inferring success.
+The original voucher table remains available under its disclosure.
+No new network services, indexes or archive rebuilds are needed.
+
+Run node tests/journal.cjs with Playwright on the module path to check
+synthetic journal data. Run node tests/gallery.cjs to check the image viewer.

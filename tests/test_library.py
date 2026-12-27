@@ -65,7 +65,7 @@ links = { Photos = "photos" }
             if not asset.endswith(".min.js"):
                 self.assertIn(url.encode(), page)
             self.assertEqual((await self.client.get(url)).status_code, 200)
-        for module in ("album.js", "justified-layout/layout.js"):
+        for module in ("album.js", "justified-layout/layout.js", "journal.js"):
             reply = await self.client.get("/static/" + module)
             self.assertEqual(reply.status_code, 200)
             self.assertIn("javascript", reply.headers["content-type"])
