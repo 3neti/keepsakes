@@ -7,10 +7,30 @@ import httpx
 import jwt
 from authlib.integrations.httpx_client import AsyncOAuth2Client
 from fastapi import FastAPI, Request
-from fastapi.responses import RedirectResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 COOKIE = "__Host-keepsakes"
 FLOW = "__Host-keepsakes-flow"
+
+
+def retry_sign_in(status=400):
+    title = "Sign-in expired" if status == 400 else "We couldn’t verify your sign-in"
+    return HTMLResponse(f"""<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{title} · My Keepsakes</title>
+<style>
+body {{margin:0;background:#f5f3ee;color:#163c38;font:1.05rem/1.6 system-ui}}
+main {{max-width:26rem;margin:15vh auto;padding:2rem}}
+h1 {{line-height:1.2;font-family:Georgia,serif}}
+a {{display:inline-block;padding:.7rem 1.25rem;background:#15564d;color:white;
+    border-radius:.5rem;text-decoration:none;font-weight:600}}
+a:focus-visible {{outline:3px solid #9f4d14;outline-offset:4px}}
+</style>
+<main>My Keepsakes<h1>{title}</h1>
+<p>Start a fresh sign-in to open your library. If prompted, use the current code from your authenticator.</p>
+<a href="/auth/login">Sign in again</a></main></html>""", status_code=status,
+        headers={"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
 
 
 def create_gateway(library, settings, metadata, tls):
@@ -53,10 +73,14 @@ def create_gateway(library, settings, metadata, tls):
 
     @edge.get("/auth/callback")
     async def callback(request: Request):
-        flow = pending.pop(request.cookies.get(FLOW), None)
+        handle = request.cookies.get(FLOW)
+        flow = pending.get(handle)
+        if not flow or request.query_params.get("state") != flow[0]:
+            return retry_sign_in()
+        pending.pop(handle)
         code = request.query_params.get("code")
-        if not flow or flow[3] < time.monotonic() or request.query_params.get("state") != flow[0] or not code:
-            return Response("Login expired. Return to the library and sign in again.", status_code=400)
+        if flow[3] < time.monotonic() or not code or "error" in request.query_params:
+            return retry_sign_in()
         try:
             async with oauth() as client:
                 result = await client.fetch_token(metadata["token_endpoint"], grant_type="authorization_code",
@@ -67,7 +91,7 @@ def create_gateway(library, settings, metadata, tls):
             if claims["nonce"] != flow[2] or not settings.authorized("Bearer " + token):
                 return Response("Access denied", status_code=403)
         except Exception:
-            return Response("Could not verify sign-in.", status_code=403)
+            return retry_sign_in(403)
         sessions.pop(request.cookies.get(COOKIE), None)
         sid = secrets.token_urlsafe()
         sessions[sid] = (token, claims["exp"])
