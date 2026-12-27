@@ -38,3 +38,4 @@
 !/tests/identity_lab.py
 !/tests/oidc_flow.py
 !/requirements-lab.txt
+!/Start-Herd.command

@@ -232,3 +232,37 @@ This is an automated protocol test. The driver handles both factors for
 fictional accounts. It does not test browser cookie enforcement, a physical
 authenticator, production identity enrollment or a hosted reverse proxy.
 Keep the test gateway and Keycloak development realm out of deployments.
+
+## Interactive macOS Herd rehearsal
+
+Herd terminates HTTPS for the Python gateway and the disposable Keycloak
+realm. The project can stay in a parked directory. The proxy takes precedence
+over the parked site. With Docker Desktop running and the lab requirements
+installed, configure two unused Herd names once.
+
+```sh
+herd proxy keepsakes http://127.0.0.1:19444 --secure
+herd proxy keepsakes-id https://127.0.0.1:19443 --secure
+```
+
+Check that both Herd sites listen on loopback only. Run the automated flow
+before starting the interactive server. The two modes share ports.
+
+```sh
+KEEPSAKES_HERD_LAB=1 PYTHONPATH=. .venv/bin/python tests/oidc_flow.py
+./Start-Herd.command
+```
+
+Open https://keepsakes.test/ and sign in as owner with the password from
+the private file named in Terminal. Enroll a temporary authenticator entry
+using the provider's first-login setup. The interactive realm contains only
+this synthetic owner. Leave the terminal open. Ctrl+C stops the foreground
+launcher and normally removes the realm and password file. After a forced
+shutdown check for a leftover lab container and owner file before restarting.
+Each new launch creates fresh credentials and an empty Saved database.
+Remove obsolete lab entries from your authenticator after stopping the lab.
+
+These are development proxies. When the launcher stops, the proxy URLs can
+return 502 until restarted. Use `herd unproxy keepsakes` and
+`herd unproxy keepsakes-id` to remove these two proxies if retiring the lab.
+Do not expose the lab publicly or mount real collections.

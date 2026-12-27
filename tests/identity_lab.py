@@ -2,6 +2,7 @@
 import base64
 import ipaddress
 import json
+import os
 from pathlib import Path
 import secrets
 import ssl
@@ -17,9 +18,10 @@ from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 IMAGE = "quay.io/keycloak/keycloak:26.8.4"
-PROVIDER = "https://localhost:19443"
+HERD = os.environ.get("KEEPSAKES_HERD_LAB") == "1"
+PROVIDER = "https://keepsakes-id.test" if HERD else "https://localhost:19443"
 ISSUER = PROVIDER + "/realms/keepsakes"
-ORIGIN = "https://127.0.0.1:19444"
+ORIGIN = "https://keepsakes.test" if HERD else "https://127.0.0.1:19444"
 CALLBACK = ORIGIN + "/auth/callback"
 CLIENT = "rehearsal"
 
@@ -39,7 +41,7 @@ def certificate(directory, host):
         serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
 
 
-def make_realm(accounts):
+def make_realm(accounts, interactive=False):
     users = []
     for username in ("owner", "guest"):
         password = secrets.token_urlsafe(24)
@@ -53,6 +55,12 @@ def make_realm(accounts):
                                    credentialData=json.dumps(dict(subType="totp", digits=6, counter=0,
                                                                   period=30, algorithm="HmacSHA1")))
                           ]))
+    if interactive:
+        owner = users[0]
+        owner["totp"] = False
+        owner["credentials"] = owner["credentials"][:1]
+        owner["requiredActions"] = ["CONFIGURE_TOTP"]
+        users = [owner]
     client = dict(clientId=CLIENT, enabled=True, publicClient=True, protocol="openid-connect",
                   standardFlowEnabled=True, directAccessGrantsEnabled=False,
                   redirectUris=[CALLBACK], attributes={"pkce.code.challenge.method": "S256",
@@ -61,19 +69,24 @@ def make_realm(accounts):
 
 
 @contextmanager
-def provider(root):
+def provider(root, *, interactive=False):
     mount = root / "provider"
     mount.mkdir()
     accounts = {}
     certificate(mount, "localhost")
-    certificate(root, "127.0.0.1")
-    (mount / "keepsakes-realm.json").write_text(json.dumps(make_realm(accounts)))
+    if not HERD:
+        certificate(root, "127.0.0.1")
+    (mount / "keepsakes-realm.json").write_text(json.dumps(make_realm(accounts, interactive)))
     # The non-root container needs read access inside this private temporary tree.
     for file in mount.iterdir():
         file.chmod(0o644)
     mount.chmod(0o755)
-    tls = ssl.create_default_context(cafile=str(mount / "tls.pem"))
-    tls.load_verify_locations(cafile=str(root / "tls.pem"))
+    if HERD:
+        ca = Path.home() / "Library/Application Support/Herd/config/valet/CA/LaravelValetCASelfSigned.pem"
+        tls = ssl.create_default_context(cafile=str(ca))
+    else:
+        tls = ssl.create_default_context(cafile=str(mount / "tls.pem"))
+        tls.load_verify_locations(cafile=str(root / "tls.pem"))
     path = "/opt/keycloak/data/import"
     container = subprocess.check_output([
         "docker", "run", "--rm", "-d", "-p", "127.0.0.1:19443:8443",

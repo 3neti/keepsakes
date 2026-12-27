@@ -1,4 +1,5 @@
 """Isolated, local HTTPS test client for disposable Keycloak accounts only."""
+import argparse
 import asyncio
 from contextlib import asynccontextmanager
 import os
@@ -16,7 +17,7 @@ from bs4 import BeautifulSoup
 from fastapi import FastAPI, Request
 from fastapi.responses import RedirectResponse, Response
 
-from identity_lab import CALLBACK, CLIENT, ISSUER, ORIGIN, provider
+from identity_lab import CALLBACK, CLIENT, HERD, ISSUER, ORIGIN, provider
 from rehearsal import fixture
 
 COOKIE = "__Host-lab"
@@ -105,6 +106,8 @@ async def gateway(root, metadata, tls):
     async def forward(path: str, request: Request):
         token = sessions.get(request.cookies.get(COOKIE))
         if not token:
+            if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+                return RedirectResponse("/auth/login", 303)
             return Response(status_code=401)
         headers = {"authorization": "Bearer " + token}
         for name in ("content-type", "origin", "sec-fetch-site"):
@@ -121,9 +124,10 @@ async def gateway(root, metadata, tls):
 @asynccontextmanager
 async def serve(root, metadata, tls):
     edge = await gateway(root, metadata, tls)
+    certificates = {} if HERD else dict(ssl_keyfile=str(root / "tls.key"), ssl_certfile=str(root / "tls.pem"))
     server = uvicorn.Server(uvicorn.Config(
-        edge, host="127.0.0.1", port=19444, ssl_keyfile=str(root/"tls.key"),
-        ssl_certfile=str(root/"tls.pem"), access_log=False, proxy_headers=False, log_level="warning"))
+        edge, host="127.0.0.1", port=19444, **certificates,
+        access_log=False, proxy_headers=False, log_level="warning"))
     task = asyncio.create_task(server.serve())
     try:
         for _ in range(100):
@@ -146,11 +150,29 @@ def form(page, field):
     return action
 
 
+async def interactive(root, accounts, tls, metadata):
+    async with serve(root, metadata, tls):
+        path = Path.home() / "InstanceKeepsakes" / "herd-lab"
+        path.mkdir(mode=0o700, parents=True, exist_ok=True)
+        if path.is_symlink() or path.stat().st_mode & 0o077:
+            raise RuntimeError("Expected a private lab directory")
+        with tempfile.NamedTemporaryFile(mode="w", prefix="owner-", suffix=".txt", dir=path) as note:
+            note.write("Temporary Keepsakes rehearsal only\nUser: owner\nPassword: "
+                       + accounts["owner"][0] + "\nEnroll a disposable authenticator entry at first login.\n")
+            note.flush()
+            print(f"Ready at {ORIGIN}. Temporary credentials in {note.name}", flush=True)
+            print("Ctrl+C ends the rehearsal and removes the temporary account.", flush=True)
+            await asyncio.Event().wait()
+
+
 async def exercise(root, accounts, tls, metadata):
     async with serve(root, metadata, tls):
         for name in ("guest", "owner"):
             async with httpx.AsyncClient(verify=tls, trust_env=False, base_url=ORIGIN) as client:
                 require((await client.get("/")).status_code == 401, "Missing sign-in requirement")
+                landing = await client.get("/", headers={"Accept": "text/html"})
+                require(landing.status_code == 303 and landing.headers["location"] == "/auth/login",
+                        "Expected browser sign-in redirect")
                 initial = await client.get("/auth/login")
                 url = initial.headers["location"]
                 require(url.startswith(metadata["authorization_endpoint"] + "?"), "Unexpected login URL")
@@ -199,8 +221,17 @@ async def exercise(root, accounts, tls, metadata):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--serve", action="store_true", help="Interactive synthetic Herd rehearsal")
+    options = parser.parse_args()
+    if options.serve and not HERD:
+        parser.error("--serve requires KEEPSAKES_HERD_LAB=1")
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
-        with provider(root) as args:
-            asyncio.run(exercise(root, *args))
+        try:
+            with provider(root, interactive=options.serve) as args:
+                run = interactive if options.serve else exercise
+                asyncio.run(run(root, *args))
+        except KeyboardInterrupt:
+            print("Rehearsal stopped.")
