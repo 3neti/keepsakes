@@ -349,6 +349,10 @@ For the loopback Herd site at keepsakes.test only, set AUTH_MFA_ENABLED=false
 in the private .env to accept the enrolled email or owner with the existing
 password. AUTH_SESSION_DAYS=30 sets a 30-day session. The default is 12 hours.
 Restart the Herd gateway after changes. Restore AUTH_MFA_ENABLED=true to
-require the enrolled email and second factor again. Password-only sessions
+require a second factor after signing in with the enrolled email or owner.
+The dialog opens after password verification. Its five-minute deadline
+survives page refreshes. Five incorrect codes end pending challenges and
+limit retries for up to five minutes. Use the recovery option for a single-use
+code. The timer measures the sign-in window, independent of TOTP rotation. Password-only sessions
 cannot authorize MFA requests. Revoke all sessions before switching policies
 if you want previously issued cookies to stay invalid across future switches.

@@ -33,7 +33,7 @@ async def check():
         raw = (folder / "auth.sqlite").read_bytes()
         assert all(value.encode() not in raw for value in (seed, recovery, password))
         os.environ.update(KEEPSAKES_MODE="herd", APP_URL=origin, KEEPSAKES_DATA_DIR=str(root),
-                          KEEPSAKES_CATALOG=str(root / "library.toml"), AUTH_PROVIDER="builtin")
+                          KEEPSAKES_CATALOG=str(root / "library.toml"), AUTH_PROVIDER="builtin", AUTH_MFA_ENABLED="true")
         for invalid in ({"APP_BIND":"0.0.0.0"}, {"KEEPSAKES_MODE":"cloud"}, {"AUTH_ENABLED":"false"}):
             with unittest.TestCase().assertRaises(ValueError):
                 Settings({**os.environ, **invalid})
@@ -48,16 +48,44 @@ async def check():
             for origin_value in ("null", "https://other.example.org"):
                 denied = await client.post("/auth/login", headers={"Origin": origin_value})
                 assert denied.status_code == 403
-            data = dict(email=email, password=password, code=pyotp.TOTP(seed).now())
+            assert "one-time-code" not in form.text
+            data = dict(email=email, password=password)
             assert (await client.post("/auth/login", data=data)).status_code == 403
             client.headers["origin"] = origin
             async def login(**changes):
                 return await client.post("/auth/login", data={**data, **changes})
+            async def verify(code):
+                result = await client.post("/auth/login", data=dict(action="verify", code=code))
+                if result.headers.get("location") == "/auth/login?retry=1":
+                    result = await client.get(result.headers["location"])
+                    assert "Incorrect, expired or already used code" in result.text
+                return result
+
             assert (await login(password="wrong")).status_code == 401
-            assert (await login(email="other@example.org")).status_code == 401
-            assert (await login(code="invalid")).status_code == 401
-            otp = data["code"]
-            success = await login(email=" " + email.upper() + " ", code=otp[:3] + "\u202f" + otp[3:] + " ")
+            wrong = await login(email="other@example.org")
+            assert wrong.status_code == 401 and "Incorrect email, username or password" in wrong.text
+            assert (await verify(recovery)).status_code == 401
+            first = await login(email="owner")
+            assert first.status_code == 303 and first.headers["location"] == "/auth/login"
+            assert (await client.get("/auth/check")).status_code == 401
+            modal = await client.get("/auth/login")
+            assert "<dialog" in modal.text and "one-time-code" in modal.text
+            assert "nonce-" in modal.headers["content-security-policy"]
+            assert (await client.post("/auth/login", data={"action":"cancel"})).status_code == 200
+            assert (await verify(recovery)).status_code == 401
+            await login()
+            with app.settings.login.connect() as db, db:
+                db.execute("UPDATE challenges SET expires=0")
+            assert (await verify(recovery)).status_code == 401
+            await login(email=" " + email.upper() + " ")
+            with app.settings.login.connect() as db, db:
+                deadline = db.execute("SELECT expires FROM challenges").fetchone()[0]
+            retry = await verify("invalid")
+            assert retry.status_code == 200 and str(deadline) in retry.text
+            assert str(deadline) in (await client.get("/auth/login")).text
+            assert (await client.get("/auth/check")).status_code == 401
+            otp = pyotp.TOTP(seed).now()
+            success = await verify(otp[:3] + "\u202f" + otp[3:] + " ")
             assert success.status_code == 303 and success.headers["location"] == "/"
             assert "HttpOnly" in success.headers["set-cookie"] and "Secure" in success.headers["set-cookie"]
             token = client.cookies[COOKIE]
@@ -67,19 +95,27 @@ async def check():
             assert home.status_code == 200 and home.headers["referrer-policy"] == "no-referrer"
             assert (await client.post("/auth/logout")).status_code == 204
             assert not Login(folder).active(token)
-            assert (await login()).status_code == 401
-            assert (await login(code=recovery)).status_code == 303
+            await login()
+            assert (await verify(otp)).status_code == 200
+            assert (await verify(recovery)).status_code == 303
             Login(folder).revoke()
             assert (await client.get("/auth/check")).status_code == 401
+            await login()
+            for _ in range(4):
+                assert (await verify(recovery)).status_code == 200
+            assert (await verify(recovery)).status_code == 429
+            assert (await login()).status_code == 429
+            with app.settings.login.connect() as db, db:
+                assert db.execute("SELECT count(*) FROM challenges").fetchone()[0] == 0
+                db.execute("UPDATE code_failures SET at=0")
             for _ in range(5):
-                assert (await login(code=recovery)).status_code == 401
-            assert (await login(code=recovery)).status_code == 429
+                assert (await login(password="wrong")).status_code == 401
+            assert (await login()).status_code == 429
             local = {**os.environ, "AUTH_MFA_ENABLED":"false", "AUTH_SESSION_DAYS":"30"}
             with unittest.TestCase().assertRaises(ValueError):
                 Settings(local)
             local["APP_URL"] = "https://keepsakes.test"
             app.settings = Settings(local)
-            assert app.settings.login.authenticate(email, password, "") == 429
             with app.settings.login.connect() as db, db:
                 db.execute("UPDATE attempts SET at=0")
             client.base_url = local["APP_URL"]

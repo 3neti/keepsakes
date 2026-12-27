@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign in · My Keepsakes</title>
+<style>
+* { box-sizing:border-box }
+body { background:#f5f3ee;color:#163c38;font:1rem/1.5 system-ui }
+main,dialog { width:min(26rem,94vw);padding:1.6rem;background:#fffef9;border-radius:1rem;
+  color:inherit;border:0;box-shadow:0 12px 50px #163c3814 }
+main { margin:8vh auto }
+dialog::backdrop { background:#122d29a6;backdrop-filter:blur(4px) }
+h1,h2 { font-family:Georgia,serif;margin:0;font-size:1.8rem }
+input,button { display:block;width:100%;font:inherit;padding:.65rem;border:1px solid #78968c;
+  border-radius:.5rem;margin:.3rem 0 1rem }
+button { color:white;background:#15564d;cursor:pointer;font-weight:600 }
+button:hover { filter:brightness(.9) }
+.secondary { background:transparent;color:#15564d;border:none;margin:0;text-decoration:underline }
+strong { color:#983119;display:block;margin:.7rem 0 }
+#code[inputmode=numeric] { font:1.7rem monospace;letter-spacing:.35em;text-align:center }
+progress { width:100%;height:.55rem;accent-color:#15564d }
+.time { display:flex;justify-content:space-between;font-variant-numeric:tabular-nums }
+:focus-visible { outline:3px solid #b77a35;outline-offset:2px }
+</style>
+<main>
+  <h1>My Keepsakes</h1>
+  <p>Sign in to your private library.</p>
+  {% if message and not expires %}<strong role="alert">{{ message }}</strong>{% endif %}
+  <form action="/auth/login" method="post">
+    <label>Email or username<input name="email" type="text" autocapitalize="none" autocomplete="username" required></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+  </form>
+</main>
+{% if expires %}
+<dialog aria-labelledby="heading">
+  <h2 id="heading">Verify your identity</h2>
+  <p id="hint">Enter the current six-digit code from My Keepsakes Local.</p>
+  {% if message %}<strong role="alert">{{ message }}</strong>{% endif %}
+  <form action="/auth/login" method="post" id="verify">
+    <input type="hidden" name="action" value="verify">
+    <input id="code" name="code" aria-labelledby="hint" inputmode="numeric" autocomplete="one-time-code"
+           autocapitalize="none" spellcheck="false" autofocus required>
+    <div class="time">Time left to sign in <span id="clock" role="timer"></span></div>
+    <progress max="300" aria-label="Verification time remaining"></progress>
+    <button>Verify</button>
+  </form>
+  <button class="secondary" id="switch">Use a recovery code instead</button>
+  <form action="/auth/login" method="post" id="cancel">
+    <input type="hidden" name="action" value="cancel">
+    <button class="secondary">Cancel</button>
+  </form>
+</dialog>
+<script nonce="{{ nonce }}">
+const dialog = document.querySelector('dialog');
+const field = document.querySelector('#code');
+const form = document.querySelector('#verify');
+const toggle = document.querySelector('#switch');
+const deadline = {{ expires }} * 1000;
+let sending = false;
+function tick() {
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  document.querySelector('#clock').textContent =
+    [Math.floor(left / 60), left % 60].map(n => String(n).padStart(2,'0')).join(':');
+  document.querySelector('progress').value = left;
+  if (!left && !sending) location.replace('/auth/login?expired=1');
+}
+dialog.showModal();
+dialog.oncancel = event => {
+  event.preventDefault();
+  document.querySelector('#cancel').requestSubmit();
+};
+toggle.onclick = () => {
+  const recovery = field.inputMode === 'numeric';
+  field.value = '';
+  field.inputMode = recovery ? 'text' : 'numeric';
+  toggle.textContent = recovery ? 'Use an authenticator code instead' : 'Use a recovery code instead';
+  document.querySelector('#hint').textContent = recovery ?
+    'Enter one unused recovery code.' : 'Enter the current six-digit code from My Keepsakes Local.';
+  field.focus();
+};
+form.onsubmit = event => {
+  if (sending) event.preventDefault();
+  sending = true;
+};
+field.oninput = () => {
+  if (field.inputMode === 'numeric' && /^[0-9]{6}$/.test(field.value.replace(/\s/g,''))) {
+    field.value = field.value.replace(/\s/g,'');
+    form.requestSubmit();
+  }
+};
+window.onpageshow = event => { if (event.persisted) location.replace('/auth/login'); };
+tick();
+setInterval(tick, 250);
+</script>
+{% endif %}
+</html>
