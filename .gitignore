@@ -1,0 +1,14 @@
+# Allow only the public application files. Private catalogs belong outside Git.
+*
+!/.gitignore
+!/README.md
+!/requirements.txt
+!/app.py
+!/templates/
+!/templates/library.html
+!/static/
+!/static/library.css
+!/static/library.js
+!/static/covers.svg
+!/tests/
+!/tests/test_library.py

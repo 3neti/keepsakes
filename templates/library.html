@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Keepsakes</title>
+<link rel="stylesheet" href="/static/library.css">
+<script src="/static/library.js" defer></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>My Keepsakes</a>
+  <button id="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>Private library</button>
+</div></header>
+<main class="wrap">
+<div class="top">
+  <div><p class="eyebrow">Personal archive</p><h1>Collections</h1></div>
+  <label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Filter collections" placeholder="Find a collection…" autocomplete="off"><kbd>/</kbd></label>
+</div>
+<section aria-label="Collections" class="grid">
+{% for c in cards %}
+<article>
+  <div class="cover scene{{ loop.index0 % 3 }}"><span>{{ '%02d'|format(loop.index) }}</span></div>
+  <div class="copy">
+    <div class="meta"><span>{{ c.label }}</span><span>{{ c.count if c.count is not none else '—' }} {{ 'item' if c.count == 1 else 'items' }}</span></div>
+    <h2>{{ c.title }}</h2><p>{{ c.description }}</p>
+    <div class="actions">
+    {% if c.online %}
+      <a class="open" aria-label="Open {{ c.title }}" href="{{ c.url }}">Open collection <span>→</span></a>
+      {% if c.links %}<button class="sections" aria-label="Browse sections in {{ c.title }}" data-dialog="sections-{{ loop.index }}">Sections <span>⌄</span></button>{% endif %}
+    {% else %}<span class="down">Viewer stopped · port {{ c.port }}</span><a href="/">Recheck</a>{% endif %}
+    </div>
+  </div>
+  <dialog id="sections-{{ loop.index }}"><button aria-label="Close">×</button><h2>{{ c.title }}</h2>
+    {% for name, path in c.links.items() %}<a href="{{ c.url }}{{ path }}/">{{ name }} <span>→</span></a>{% endfor %}
+  </dialog>
+</article>
+{% else %}<p>No collections configured. Add a local library.toml to get started.</p>{% endfor %}
+</section>
+<p id="empty" hidden>No matching collections. <button>Clear search</button></p>
+<footer><span><i class="{{ 'ready' if live and live == cards|length else 'partial' }}"></i>{{ live }} of {{ cards|length }} viewers available</span><span aria-live="polite" id="count">{{ cards|length }} collections</span></footer>
+</main>
+<dialog id="about"><button aria-label="Close">×</button><h2>Private library</h2><p>This page runs on this computer. Each collection opens in its own local viewer. Anyone using this computer while the viewers are running may be able to open them.</p><p>Search here filters collections and sections. Open a collection to search inside it.</p><p>Counts reflect distinct media in each configured index. Availability means a viewer responded when this page loaded.</p><a href="/">Refresh status <span>↻</span></a></dialog>
+</body></html>

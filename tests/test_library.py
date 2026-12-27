@@ -1,0 +1,76 @@
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import httpx
+
+import app
+
+
+class LibraryTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.catalog = Path(directory.name) / "library.toml"
+        self.catalog.write_text("""[[collection]]
+title = "Example <album>"
+description = "Local pictures"
+label = "Gallery"
+port = 9101
+index = "index.json"
+prefix = "/media/"
+links = { Photos = "photos" }
+""")
+        self.catalog.with_name("index.json").write_text(
+            '{"/media/a":"one","/media/b":"one","/thumb/c":"two"}')
+        self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app),
+                                        base_url="http://127.0.0.1:8780")
+        self.addAsyncCleanup(self.client.aclose)
+        self.enterContext(patch.object(app, "CATALOG", self.catalog))
+
+    @patch.object(app, "viewer_online", return_value=True)
+    async def test_library(self, _):
+        page = await self.client.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertIn("Example &lt;album&gt;", page.text)
+        self.assertIn("1 item<", page.text)
+        self.assertIn("/view/9101/photos/", page.text)
+        self.assertIn("no-store", page.headers["cache-control"])
+        self.assertNotIn("index.json", page.text)
+
+    @patch.object(app, "viewer_online", return_value=False)
+    async def test_stopped_and_unconfigured(self, _):
+        self.assertIn("Viewer stopped", (await self.client.get("/")).text)
+        self.catalog.unlink()
+        self.assertIn("No collections configured", (await self.client.get("/")).text)
+
+    async def test_rejects_external_and_unlisted_requests(self):
+        for header in [{"host": "example.org"}, {"sec-fetch-site": "cross-site"}]:
+            self.assertEqual((await self.client.get("/", headers=header)).status_code, 403)
+        for route in ["/library.toml", "/index.json", "/docs", "/view/9911/",
+                      "/view/9101//example.org", "/view/9101/%2e%2e/file"]:
+            self.assertEqual((await self.client.get(route, follow_redirects=False)).status_code, 404)
+        self.assertEqual((await self.client.post("/view/9101/")).status_code, 405)
+
+    async def test_rejects_recursive_viewer(self):
+        self.catalog.write_text(self.catalog.read_text().replace("9101", "8780"))
+        self.assertEqual((await self.client.get("/")).status_code, 503)
+
+    async def test_relay_only_sends_range(self):
+        def handle(request):
+            self.assertEqual(str(request.url), "http://127.0.0.1:9101/photos/sample")
+            self.assertNotIn("authorization", request.headers)
+            self.assertNotIn("cookie", request.headers)
+            self.assertEqual(request.headers["range"], "bytes=0-1")
+            return httpx.Response(206, stream=httpx.ByteStream(b"ok"),
+                                  headers={"Content-Range": "bytes 0-1/20", "Set-Cookie": "x=1"})
+
+        client = httpx.AsyncClient(transport=httpx.MockTransport(handle))
+        with patch.object(app.httpx, "AsyncClient", return_value=client):
+            reply = await self.client.get("/view/9101/photos/sample", headers={
+                "Authorization": "test", "Cookie": "test=1", "Range": "bytes=0-1"})
+        self.assertEqual(reply.status_code, 206)
+        self.assertEqual(reply.content, b"ok")
+        self.assertNotIn("set-cookie", reply.headers)
+        self.assertEqual(reply.headers["content-range"], "bytes 0-1/20")

@@ -1,0 +1,142 @@
+"""A loopback-only shelf of independently running local collections."""
+import asyncio
+import json
+import os
+import re
+import tomllib
+from http.client import HTTPConnection, HTTPException
+from pathlib import Path
+
+import httpx
+import uvicorn
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from jinja2 import Environment, FileSystemLoader, select_autoescape
+
+BASE = Path(__file__).resolve().parent
+CATALOG = Path(os.environ.get("KEEPSAKES_CATALOG", Path.home() / "InstanceKeepsakes/library.toml"))
+HOST = "127.0.0.1"
+PORT = 8780
+templates = Environment(loader=FileSystemLoader(BASE / "templates"), autoescape=select_autoescape())
+app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
+app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
+
+
+@app.middleware("http")
+async def private(request: Request, call_next):
+    if (request.headers.get("host") != f"{HOST}:{PORT}" or
+            request.headers.get("sec-fetch-site", "none") not in {"same-origin", "none"}):
+        return PlainTextResponse("Local access only", status_code=403)
+    response = await call_next(request)
+    if not request.url.path.startswith("/view/"):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
+            "base-uri 'none'; form-action 'none'"
+        )
+    response.headers.update({
+        "Cache-Control": "private, no-store",
+        "Referrer-Policy": "no-referrer",
+        "Cross-Origin-Resource-Policy": "same-origin",
+        "X-Content-Type-Options": "nosniff",
+    })
+    return response
+
+
+def viewer_online(port):
+    client = HTTPConnection(HOST, port, timeout=1)
+    try:
+        client.request("GET", "/")
+        response = client.getresponse()
+        return response.status == 200 and "text/html" in response.getheader("Content-Type", "")
+    except (OSError, HTTPException):
+        return False
+    finally:
+        client.close()
+
+
+def read_catalog(path, *, counts=True):
+    cards = []
+    if not path.exists():
+        return cards
+    config = tomllib.loads(path.read_text())
+    for row in config["collection"]:
+        port = row["port"]
+        if type(port) is not int or port == PORT or not 1024 <= port <= 65535:
+            raise ValueError("Invalid viewer port")
+        links = row.get("links", {})
+        if not all(re.fullmatch(r"[a-zA-Z0-9_-]+", slug) for slug in links.values()):
+            raise ValueError("Invalid section")
+        count = None
+        try:
+            source = (path.parent / row["index"]).resolve()
+            if counts and source.is_relative_to(path.parent.resolve()) and source.suffix == ".json":
+                mapping = json.loads(source.read_text())
+                count = len({value for key, value in mapping.items()
+                             if key.startswith(row.get("prefix", ""))})
+        except (OSError, ValueError, AttributeError, TypeError):
+            pass
+        cards.append(dict(title=row["title"], description=row["description"],
+                          label=row["label"], links=links, count=count,
+                          port=port, url=f"/view/{port}/"))
+    return cards
+
+
+@app.get("/", response_class=HTMLResponse)
+async def library():
+    try:
+        cards = read_catalog(CATALOG)
+    except (ValueError, OSError, KeyError, TypeError, AttributeError):
+        return PlainTextResponse("Check your local library.toml configuration.", status_code=503)
+    statuses = await asyncio.gather(*(asyncio.to_thread(viewer_online, c["port"]) for c in cards))
+    for card, online in zip(cards, statuses):
+        card["online"] = online
+    return templates.get_template("library.html").render(cards=cards, live=sum(statuses))
+
+
+@app.api_route("/view/{port}/{path:path}", methods=["GET", "HEAD"])
+async def view(port: int, path: str, request: Request):
+    """Relay only configured local viewers. Never forward credentials or redirects."""
+    try:
+        ports = {c["port"] for c in read_catalog(CATALOG, counts=False)}
+    except (ValueError, OSError, KeyError, TypeError, AttributeError):
+        return PlainTextResponse("Catalog unavailable", status_code=503)
+    if (port not in ports
+            or any(part in {".", ".."} for part in path.split("/"))
+            or not re.fullmatch(r"[\w./ -]*", path) or path.startswith("/")):
+        return PlainTextResponse("Unknown collection or path", status_code=404)
+    headers = {"Accept-Encoding": "identity"}
+    if "range" in request.headers:
+        headers["Range"] = request.headers["range"]
+    client = httpx.AsyncClient(trust_env=False, timeout=45)
+    try:
+        target = client.build_request(request.method, f"http://{HOST}:{port}/{path}", headers=headers)
+        upstream = await client.send(target, stream=True)
+    except httpx.HTTPError:
+        await client.aclose()
+        return PlainTextResponse("Viewer unavailable. Return to the library and refresh.", status_code=503)
+    if upstream.status_code not in {200, 206, 416}:
+        await upstream.aclose()
+        await client.aclose()
+        return PlainTextResponse("Media or page unavailable", status_code=404 if upstream.status_code == 404 else 503)
+
+    async def chunks():
+        try:
+            async for chunk in upstream.aiter_raw():
+                yield chunk
+        finally:
+            await upstream.aclose()
+            await client.aclose()
+
+    allowed = {"content-type", "content-length", "content-range", "accept-ranges", "content-encoding"}
+    out = {k: v for k, v in upstream.headers.items() if k in allowed}
+    out["content-security-policy"] = (
+        "default-src 'self' data:; worker-src 'self' blob:; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; "
+        "object-src 'none'; base-uri 'none'; form-action 'none'"
+    )
+    return StreamingResponse(chunks(), status_code=upstream.status_code, headers=out)
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host=HOST, port=PORT, access_log=False, proxy_headers=False)
