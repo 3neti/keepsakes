@@ -25,6 +25,7 @@ search="site/search/search_index.json"
         (self.root / "site").mkdir()
         (self.root / "site/index.html").write_text("original")
         self.enterContext(patch.object(app, "CATALOG", self.catalog))
+        self.enterContext(patch.object(app.settings, "data", self.root))
         origin = "http://127.0.0.1:8780"
         self.client = await self.enterAsyncContext(httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app.app), base_url=origin, headers={"Origin": origin}))

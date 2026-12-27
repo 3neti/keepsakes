@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>My Keepsakes</title>
+<title>{{ app_name }}</title>
 <link rel="stylesheet" href="/static/library.css">
 <script src="/static/library.js" defer></script>
 </head>
 <body>
 <header><div class="wrap bar">
-  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>My Keepsakes</a>
+  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>{{ app_name }}</a>
   <a href="/saved">★ Saved</a>
   <button id="privacy"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg>Private library</button>
 </div></header>
@@ -54,5 +54,5 @@
 </section>
 <footer><span><i class="{{ 'ready' if live and live == cards|length else 'partial' }}"></i>{{ live }} of {{ cards|length }} viewers available</span><span aria-live="polite" id="count">{{ cards|length }} collections</span></footer>
 </main>
-<dialog id="about"><button aria-label="Close">×</button><h2>Private library</h2><p>This page runs on this computer. Each collection opens in its own local viewer. Anyone using this computer while the viewers are running may be able to open them.</p><p>Search covers published page titles and text. Queries stay on this Mac. Private lookup fields and text inside images are excluded.</p><p>Counts reflect distinct media in each configured index. Availability means a viewer responded when this page loaded.</p><a href="/">Refresh status <span>↻</span></a></dialog>
+<dialog id="about"><button aria-label="Close">×</button><h2>Private library</h2>{% if cloud %}<p>Authorized viewers share this library and its saved pages. The server processes searches and decrypts requested media.</p>{% else %}<p>This page runs on this computer. Each collection opens in its own local viewer. Anyone using this computer while the viewers are running may be able to open them.</p><p>Search covers published page titles and text. Queries stay on this Mac. Private lookup fields and text inside images are excluded.</p>{% endif %}<p>Counts reflect distinct media in each configured index. Availability means a viewer responded when this page loaded.</p><a href="/">Refresh status <span>↻</span></a></dialog>
 </body></html>

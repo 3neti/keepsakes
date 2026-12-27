@@ -37,7 +37,7 @@ def page_key(root, card, path):
     return card["identity"], path
 
 
-def personal(root, cards, edit):
+def personal(root, cards, edit, data=None):
     root = root.resolve()
     if root.is_relative_to(os.path.dirname(os.path.realpath(__file__))):
         raise HTTPException(503)
@@ -45,7 +45,7 @@ def personal(root, cards, edit):
     if edit.action != "list":
         card = next((c for c in cards if c["port"] == edit.port), None)
         key = page_key(root, card, edit.path)
-    file = root / "personal.sqlite3"
+    file = (data or root) / "personal.sqlite3"
     fd = os.open(file, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
     try:
         os.fchmod(fd, 0o600)

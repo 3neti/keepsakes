@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="/static/personal.css">
-<title>Saved · My Keepsakes</title>
+<title>Saved · {{ app_name }}</title>
 <link rel="stylesheet" href="/static/library.css">
 <script src="/static/personal.js" defer></script>
 </head>
 <body>
 <header><div class="wrap bar">
-  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>My Keepsakes</a>
+  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>{{ app_name }}</a>
 <a href="/">← All collections</a></div></header>
 <main class="wrap" id="ks-saved">
 <h1>Saved pages</h1>
-<p>Favorites, notes and tags stay on this Mac. Clear all three to remove a page from this list.</p>
+<p>Favorites, notes and tags are shared by everyone with access to this library. Clear all three to remove a page from this list.</p>
 <div class="ks-row">
 <input type="search" placeholder="Search titles, notes and tags" aria-label="Search saved pages">
 <select aria-label="Collection"><option value="">All collections</option></select>

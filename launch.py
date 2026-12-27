@@ -8,7 +8,7 @@ import sys
 import time
 import webbrowser
 
-from app import CATALOG, HOST, PORT, read_catalog, viewer_online
+from app import settings, CATALOG, HOST, PORT, read_catalog, viewer_online
 
 HOME = f"http://{HOST}:{PORT}/"
 
@@ -69,6 +69,8 @@ def services(cards, root):
 
 
 def main():
+    if settings.cloud:
+        raise SystemExit("Use app.py for cloud mode")
     os.umask(0o077)
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     with services(read_catalog(CATALOG, counts=False), CATALOG.parent) as owned:

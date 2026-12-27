@@ -1,6 +1,6 @@
 # My Keepsakes
 
-A local FastAPI homepage for trusted, independently running MkDocs viewers.
+A private FastAPI homepage for trusted MkDocs viewers. In local mode it runs on the Mac.
 It searches local MkDocs indexes, checks viewer availability and
 relays read-only pages and media through one loopback address.
 
@@ -57,7 +57,7 @@ The optional prefix selects paths in a JSON object mapping media paths to
 string identifiers. The homepage counts distinct identifiers. Index paths
 are relative to the catalog folder. An unavailable index displays a dash.
 
-## Boundaries
+## Local boundaries
 
 Use only trusted local viewers with relative links. They share the same web
 origin through the relay. Root-relative links, redirects and POST-based features
@@ -115,3 +115,68 @@ The latest receipt is recovery/saved-sync.json. Keep the local recovery director
 private. No automatic pruning or remote deletion occurs. Unchanged runs do
 not audit continued remote availability. Download the encrypted object and
 use saved_backup.py --recover to restore a separate copy.
+
+## Environment and container commissioning
+
+Copy .env.example to .env for development. Process variables override the
+file, without interpolation. Restart after changes. Local mode stays on
+127.0.0.1 and uses launch.py. APP_PORT changes the homepage alone. Keep the
+local backup job pointed at the same KEEPSAKES_DATA_DIR as personal.sqlite3.
+The database filename is fixed. SQLite requires one writable persistent
+filesystem and one web replica. All allowed users share all data and edits.
+
+Cloud mode uses app.py directly. Build with `docker build -t keepsakes:local .`.
+Supply environment settings at runtime. Never copy a local .env wholesale.
+Mount the published collections read-only, data read-write for UID 10001
+and only necessary secrets as read-only files. Do not mount your home directory.
+
+```sh
+docker run --rm --read-only --tmpfs /tmp --env-file /private/web.env \
+  -v /private/collections:/collections:ro -v /private/data:/data \
+  -v /private/web-secrets:/run/secrets:ro \
+  -p 127.0.0.1:8080:8080 keepsakes:local
+```
+
+Use the cloud variables from .env.example in web.env with literal values
+without shell quotes. Set KEEPSAKES_MODE=cloud explicitly. Configure an HTTPS
+reverse proxy to handle browser sign-in, preserve the public Host, strip
+incoming Authorization and inject a short-lived RS256 JWT as a Bearer token
+on every request, including assets. Keep the backend private. Configure a
+dedicated issuer and audience for this library and mount its RSA public PEM.
+The token must contain iss, aud, sub, iat, exp, email and boolean email_verified
+equal to true. Only listed addresses are accepted. Rotate the pinned PEM and
+restart on issuer key rotation. There is no built-in login callback or JWKS
+discovery. Disable proxy caching and sensitive request logging.
+
+Use the same catalog layout with KEEPSAKES_CATALOG=/collections/library.toml.
+Cloud mode ignores local launcher fields. Keep the original index path for
+Saved links. The port is a unique collection ID. Search must point to the
+published site under a dedicated directory ending in /search/search_index.json.
+Only trusted published content belongs under that site. All its files are
+accessible to authorized users. Use an empty JSON object as the media mapping
+for a text-only site. For encrypted media add these fields to each collection.
+
+```toml
+manifest = "notes/index.json"
+key_file = "notes.agekey"
+objects = "notes/objects"
+```
+
+Map URL paths beginning with / to 32 lowercase hexadecimal IDs. The manifest
+maps IDs to encrypted byte length (encrypted), plaintext SHA-256 (sha) and
+mime. The identity filename is relative to MEDIA_KEYS_DIR. Local storage reads
+ID.age from objects. Spaces reads the same name from the bucket root using a
+read-only credential file containing ID and secret on separate lines, mode
+0600 or 0400. Cache size zero disables on-disk caching. Only ciphertext is
+cached. The server can access plaintext, including thumbnails and search
+indexes. Review the trust boundary before using real data.
+
+For scheduled backups run a separate instance of the image with command
+`python backup_worker.py`, the same writable /data volume, and a separate
+environment with BACKUP_ENABLED=true and the BACKUP_* settings shown in the
+example. Supply only its dedicated recovery identity and backup credentials.
+Never give those to the web process. Keep an independent protected key copy.
+Use separate backup buckets for different installations.
+
+Run tests with requirements-cloud.txt and age installed using
+`python -m unittest discover -s tests` in a clean development environment.

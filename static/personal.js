@@ -32,7 +32,7 @@
     const tags = add(add(dialog, 'label', 'Tags separated by commas'), 'input', '', {
       type: 'text', value: item.tags.join(', '), autocomplete: 'off', spellcheck: false
     });
-    const status = add(dialog, 'p', 'Only on this Mac. Clear all fields to remove this entry.');
+    const status = add(dialog, 'p', 'Saved in this library. Clear all fields to remove this entry.');
     status.setAttribute('role', 'status');
     const row = add(dialog, 'div', '', {className: 'ks-row'});
     add(row, 'button', 'Cancel', {onclick: () => dialog.close()});

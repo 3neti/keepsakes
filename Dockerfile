@@ -1,0 +1,15 @@
+FROM python:3.14-slim AS deps
+RUN apt-get update && apt-get install -y --no-install-recommends age ca-certificates && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt requirements-cloud.txt ./
+RUN pip install --no-cache-dir -r requirements-cloud.txt
+
+FROM deps
+ENV APP_ENV=production PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 KEEPSAKES_MODE=cloud APP_PORT=8080 KEEPSAKES_DATA_DIR=/data
+COPY app.py settings.py personal.py library_search.py cloud_view.py saved_backup.py saved_sync.py backup_worker.py ./
+COPY static/library.css static/library.js static/covers.svg static/personal.css static/personal.js static/
+COPY templates/library.html templates/saved.html templates/
+RUN useradd --uid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin keepsakes && chmod -R a+rX /app
+USER 10001:10001
+EXPOSE 8080
+CMD ["python", "app.py"]

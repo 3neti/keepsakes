@@ -1,4 +1,4 @@
-"""A loopback-only shelf of independently running local collections."""
+"""Private library for local viewers or mounted cloud collections."""
 import atexit
 import asyncio
 import json
@@ -18,24 +18,32 @@ from jinja2 import Environment, FileSystemLoader, select_autoescape
 
 from fastapi import Response
 from personal import Edit, personal
+from settings import Settings, environment
 from library_search import LibrarySearch
 
 search_index = LibrarySearch()
 atexit.register(search_index.close)
 BASE = Path(__file__).resolve().parent
-CATALOG = Path(os.environ.get("KEEPSAKES_CATALOG", Path.home() / "InstanceKeepsakes/library.toml"))
-HOST = "127.0.0.1"
-PORT = 8780
+settings = Settings(environment())
+CATALOG = settings.catalog
+HOST = settings.bind
+PORT = settings.port
 templates = Environment(loader=FileSystemLoader(BASE / "templates"), autoescape=select_autoescape())
+templates.globals.update(app_name=settings.name, cloud=settings.cloud)
 app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 app.mount("/static", StaticFiles(directory=BASE / "static"), name="static")
 
 
 @app.middleware("http")
 async def private(request: Request, call_next):
-    if (request.headers.get("host") != f"{HOST}:{PORT}" or
-            request.headers.get("sec-fetch-site", "none") not in {"same-origin", "none"}):
-        return PlainTextResponse("Local access only", status_code=403)
+    navigation = (settings.cloud and request.method == "GET"
+                  and request.headers.get("sec-fetch-mode") == "navigate")
+    if (request.headers.get("host") != settings.origin.split("://")[1]
+            or (not navigation and request.headers.get("sec-fetch-site", "none") not in {"same-origin", "none"})):
+        return PlainTextResponse("Access denied", status_code=403)
+    if settings.cloud and not settings.authorized(request.headers.get("authorization", "")):
+        return PlainTextResponse("Authentication required", status_code=401,
+                                 headers={"Cache-Control": "no-store"})
     response = await call_next(request)
     if not request.url.path.startswith("/view/"):
         response.headers["Content-Security-Policy"] = (
@@ -84,12 +92,40 @@ def read_catalog(path, *, counts=True):
                              if key.startswith(row.get("prefix", ""))})
         except (OSError, ValueError, AttributeError, TypeError):
             pass
-        cards.append(dict(identity=row["index"], title=row["title"], description=row["description"],
+        cards.append(dict(identity=row["index"], manifest=row.get("manifest"),
+                          key_file=row.get("key_file"), objects=row.get("objects"),
+                          title=row["title"], description=row["description"],
                           label=row["label"], links=links, count=count,
                           search=row.get("search"), gateway=row.get("gateway"),
                           python=row.get("python"), args=row.get("args", []),
                           port=port, url=f"/view/{port}/"))
     return cards
+
+
+VIEW_POLICY = (
+        "default-src 'self' data:; worker-src 'self' blob:; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; "
+        "object-src 'none'; base-uri 'none'; form-action 'none'"
+    )
+
+def decorate(content):
+    assets = (b'<link rel="stylesheet" href="/static/personal.css">'
+              b'<script defer src="/static/personal.js"></script>')
+    return content.replace(b"</head>", assets + b"</head>", 1)
+
+
+collections = {}
+if settings.cloud:
+    from cloud_view import Collection
+    if not os.access(settings.data, os.W_OK):
+        raise ValueError("Mount a writable data volume")
+    catalog_cards = read_catalog(CATALOG, counts=False)
+    for card in catalog_cards:
+        if card["port"] in collections:
+            raise ValueError("Duplicate collection port")
+        collections[card["port"]] = Collection(settings, card)
+    if not collections:
+        raise ValueError("Configure at least one collection")
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -98,7 +134,10 @@ async def library():
         cards = read_catalog(CATALOG)
     except (ValueError, OSError, KeyError, TypeError, AttributeError):
         return PlainTextResponse("Check your local library.toml configuration.", status_code=503)
-    statuses = await asyncio.gather(*(asyncio.to_thread(viewer_online, c["port"]) for c in cards))
+    if settings.cloud:
+        statuses = [card["port"] in collections for card in cards]
+    else:
+        statuses = await asyncio.gather(*(asyncio.to_thread(viewer_online, c["port"]) for c in cards))
     for card, online in zip(cards, statuses):
         card["online"] = online
     return templates.get_template("library.html").render(cards=cards, live=sum(statuses))
@@ -111,25 +150,26 @@ async def saved():
 
 @app.post("/personal")
 async def annotations(request: Request):
-    if (request.headers.get("origin") != f"http://{HOST}:{PORT}"
+    if (request.headers.get("origin") != settings.origin
             or request.headers.get("content-type", "").split(";")[0] != "application/json"):
-        return PlainTextResponse("Local access only", status_code=403)
+        return PlainTextResponse("Invalid origin or format", status_code=403)
     try:
         edit = Edit.model_validate_json(await request.body())
     except ValueError:
         return PlainTextResponse("Invalid edit", status_code=400)
     try:
         cards = read_catalog(CATALOG, counts=False)
-        return await asyncio.to_thread(personal, CATALOG.parent, cards, edit)
+        return await asyncio.to_thread(personal, CATALOG.parent, cards, edit,
+                                       settings.data)
     except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
         return PlainTextResponse("Saved pages unavailable", status_code=503)
 
 
 @app.post("/search")
 async def search(request: Request):
-    if (request.headers.get("origin") != f"http://{HOST}:{PORT}"
+    if (request.headers.get("origin") != settings.origin
             or request.headers.get("content-type", "").split(";")[0] != "application/json"):
-        return PlainTextResponse("Local search only", status_code=403)
+        return PlainTextResponse("Invalid search origin or format", status_code=403)
     try:
         payload = await request.json()
         query = payload["query"]
@@ -157,6 +197,12 @@ async def view(port: int, path: str, request: Request):
             or any(part in {".", ".."} for part in path.split("/"))
             or not re.fullmatch(r"[\w./ -]*", path) or path.startswith("/")):
         return PlainTextResponse("Unknown collection or path", status_code=404)
+    if settings.cloud:
+        if port not in collections:
+            return Response(status_code=404)
+        response = await asyncio.to_thread(collections[port].response, path, request, decorate)
+        response.headers["Content-Security-Policy"] = VIEW_POLICY
+        return response
     headers = {"Accept-Encoding": "identity"}
     if "range" in request.headers:
         headers["Range"] = request.headers["range"]
@@ -182,20 +228,15 @@ async def view(port: int, path: str, request: Request):
 
     allowed = {"content-type", "content-length", "content-range", "accept-ranges", "content-encoding"}
     out = {k: v for k, v in upstream.headers.items() if k in allowed}
-    out["content-security-policy"] = (
-        "default-src 'self' data:; worker-src 'self' blob:; script-src 'self' 'unsafe-inline'; "
-        "style-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; "
-        "object-src 'none'; base-uri 'none'; form-action 'none'"
-    )
+    out["content-security-policy"] = VIEW_POLICY
     if (request.method == "GET" and upstream.status_code == 200
             and out.get("content-type", "").startswith("text/html") and "content-encoding" not in out):
         content = b"".join([chunk async for chunk in chunks()])
-        assets = (b'<link rel="stylesheet" href="/static/personal.css">'
-                  b'<script defer src="/static/personal.js"></script>')
         out.pop("content-length", None)
-        return Response(content.replace(b"</head>", assets + b"</head>", 1), headers=out)
+        return Response(decorate(content), headers=out)
     return StreamingResponse(chunks(), status_code=upstream.status_code, headers=out)
 
 
 if __name__ == "__main__":
+    os.umask(0o077)
     uvicorn.run(app, host=HOST, port=PORT, access_log=False, proxy_headers=False)
