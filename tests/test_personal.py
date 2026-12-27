@@ -158,6 +158,30 @@ search="site/search/search_index.json"
             for i in range(8):
                 self.assertEqual(f"Memory {i}" in html, i < 4)
 
+    async def test_calendar_groups_all_years_and_birthdays(self):
+        profile = await self.person("create", name="Casey")
+        await self.person("biography", person=profile["id"], version=profile["version"],
+                          birthday="1996-02-29", memories="Private thoughts")
+        events = [dict(date=stamp, title=f"Entry {i}", basis="Camera", collection="Photos",
+                       url=f"/view/8101/item/{i}/", thumb="", status="")
+                  for i, stamp in enumerate(["2024-02-29", "2024-02-29", "2020-02-29", "2020-02-28", ""])]
+        with patch.object(timeline, "entries", return_value=(events, [])):
+            html = (await self.client.get("/calendar?month=2&day=29")).text
+            self.assertIn("February 29, 3 memories, birthday", html)
+            self.assertIn("Feb<small>4</small>", html)
+            self.assertIn("/people#" + profile["id"], html)
+            self.assertNotIn("Private thoughts", html)
+            self.assertNotIn("1996", html)
+            self.assertEqual(html.count("<h3>2024</h3>"), 1)
+            self.assertLess(html.index("Entry 1"), html.index("Entry 2"))
+            self.assertNotIn("Entry 3", html)
+            self.assertNotIn("Entry 4", html)
+            empty = await self.client.get("/calendar?month=4")
+            self.assertIn("No dated memories", empty.text)
+            self.assertNotIn("Casey", empty.text)
+        for query in ("month=0", "month=13", "month=2&day=30", "month=4&day=31", "day=0"):
+            self.assertEqual((await self.client.get("/calendar?" + query)).status_code, 400)
+
     async def test_manual_people_cross_archive_links(self):
         saved = (await self.post(note="Unchanged", favorite=True)).json()
         album = await self.album("create", name="Trip", port=8101)

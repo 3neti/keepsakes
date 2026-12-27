@@ -111,3 +111,14 @@ dialog a{padding:12px 0;border-top:1px solid var(--line)}
 .day-item strong { display:block; font-size:17px; color:var(--ink) }
 .day-item small { color:#975125; font-weight:600 }
 #anniversary summary { cursor:pointer; margin:14px 0; color:var(--green) }
+.calendar { padding-bottom:60px }
+.calendar h1 { font-size:clamp(34px,5vw,66px) }
+.calendar h2 { margin:24px 0 14px }
+.months,.dates { display:grid; gap:6px; grid-template-columns:repeat(12,minmax(0,1fr)) }
+.dates { grid-template-columns:repeat(7,minmax(0,1fr)) }
+.calendar nav a { text-align:center; border:1px solid var(--line); border-radius:10px; padding:9px 0; background:#fffefa }
+.calendar nav small { display:block; font-size:12px; line-height:18px; min-height:18px; overflow-wrap:anywhere }
+.calendar .occupied { background:#dfece1; border-color:#b0ccb7; font-weight:600 }
+.calendar nav [aria-current] { background:var(--green); color:white }
+.calendar #selected { scroll-margin-top:20px }
+@media(max-width:760px) { .months { grid-template-columns:repeat(6,minmax(0,1fr)) } .dates,.months { gap:3px } }

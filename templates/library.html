@@ -59,6 +59,7 @@
 <section id="anniversary" aria-labelledby="day-title">
   <div class="day-heading">
     <div><p class="eyebrow">{{ day.label }} · Manila</p><h2 id="day-title">On This Day</h2></div>
+    <a href="/calendar">Memory Calendar →</a>
     <a href="/timeline">Full timeline →</a>
   </div>
   {% if day.birthdays is none %}<p>Birthdays are temporarily unavailable.</p>{% endif %}
@@ -70,13 +71,7 @@
   </div>
   {% endif %}
   {% if day.unavailable %}<p>Timeline unavailable for {{ day.unavailable|join(', ') }}.</p>{% endif %}
-  {% macro memory(item) %}
-  <a class="day-item" href="{{ item.url }}">
-    {% if item.thumb %}<img loading="lazy" alt="" src="{{ item.thumb }}">{% endif %}
-    <span><small>{{ item.date[:4] }} · {{ item.basis }}</small>
-    <strong>{{ item.title }}</strong>{{ item.collection }}{% if item.status %} · {{ item.status }}{% endif %}</span>
-  </a>
-  {% endmacro %}
+  {% from "memory.html" import memory %}
   {% if day.memories %}
   <div class="day-list">{% for item in day.memories[:3] %}{{ memory(item) }}{% endfor %}</div>
   {% if day.memories|length > 3 %}

@@ -1,4 +1,5 @@
 """Private library for local viewers or mounted cloud collections."""
+import calendar
 import atexit
 import asyncio
 import json
@@ -217,6 +218,47 @@ async def library():
         card["online"] = online
     day = await asyncio.to_thread(on_this_day, cards, datetime.now(ZoneInfo("Asia/Manila")).date())
     return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day)
+
+
+@app.get("/calendar", response_class=HTMLResponse)
+def memory_calendar(month: int | None = None, day: int | None = None):
+    today = datetime.now(ZoneInfo("Asia/Manila")).date()
+    selected = today.month if month is None else month
+    if not 1 <= selected <= 12:
+        return PlainTextResponse("Invalid month", status_code=400)
+    # The calendar spans every year, including leap days.
+    days = range(1, calendar.monthrange(2000, selected)[1] + 1)
+    if day is not None and day not in days:
+        return PlainTextResponse("Invalid day", status_code=400)
+    try:
+        cards = read_catalog(CATALOG, counts=False)
+    except (OSError, KeyError, ValueError, TypeError, AttributeError):
+        return PlainTextResponse("Catalog unavailable", status_code=503)
+    events, unavailable = timeline.entries(CATALOG.parent, cards)
+    counts = [0] * 13
+    memories = {n: [] for n in days}
+    for event in events:
+        if event["date"]:
+            number = int(event["date"][5:7])
+            counts[number] += 1
+            if number == selected:
+                memories[int(event["date"][8:10])].append(event)
+    celebrations = {n: [] for n in days}
+    try:
+        for person in birthdays(settings.data, today, f"{selected:02d}-%"):
+            celebrations[int(person["day"])].append(person)
+        birthdays_available = True
+    except (sqlite3.Error, OSError):
+        birthdays_available = False
+    if day is None:
+        day = today.day if month is None else next((n for n in days if memories[n] or celebrations[n]), 1)
+    years = {}
+    for item in memories[day]:
+        years.setdefault(item["date"][:4], []).append(item)
+    return templates.get_template("calendar.html").render(years=years,
+        months=calendar.month_name, counts=counts, month=selected, day=day, days=days,
+        memories=memories, celebrations=celebrations, birthdays_available=birthdays_available,
+        unavailable=unavailable)
 
 
 @app.get("/timeline", response_class=HTMLResponse)

@@ -159,7 +159,7 @@ def describe(root, cards, links):
     return items
 
 
-def birthdays(data, today):
+def birthdays(data, today, prefix=None):
     file = data / "personal.sqlite3"
     if file.is_symlink():
         raise OSError("Invalid personal database")
@@ -169,7 +169,7 @@ def birthdays(data, today):
         db.row_factory = sqlite3.Row
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='biographies'").fetchone():
             return []
-        return db.execute("""SELECT p.id,p.name,p.detail FROM people p JOIN biographies b ON b.person=p.id
-                             WHERE substr(b.birthday,6)=? AND b.birthday<=?
+        return db.execute("""SELECT p.id,p.name,p.detail,substr(b.birthday,9) AS day FROM people p JOIN biographies b ON b.person=p.id
+                             WHERE substr(b.birthday,6) LIKE ? AND b.birthday<=?
                              ORDER BY p.sort_name,p.sort_detail""",
-                          (today.isoformat()[5:], today.isoformat())).fetchall()
+                          (prefix or today.isoformat()[5:], today.isoformat())).fetchall()

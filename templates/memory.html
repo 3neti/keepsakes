@@ -1,0 +1,7 @@
+  {% macro memory(item) %}
+  <a class="day-item" href="{{ item.url }}">
+    {% if item.thumb %}<img loading="lazy" alt="" src="{{ item.thumb }}">{% endif %}
+    <span><small>{{ item.date[:4] }} · {{ item.basis }}</small>
+    <strong>{{ item.title }}</strong>{{ item.collection }}{% if item.status %} · {{ item.status }}{% endif %}</span>
+  </a>
+  {% endmacro %}

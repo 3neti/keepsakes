@@ -74,6 +74,14 @@ async function check(browser,base,width) {
   await daily.waitFor({state:'hidden'});
   await page.getByRole('searchbox').fill('');
   await daily.waitFor();
+  await daily.getByText('Memory Calendar →').click();
+  await page.locator('#selected').getByText('Page 2',{exact:true}).waitFor();
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await page.locator('.dates .occupied').first().click();
+  await page.locator('#selected').getByText('Page 1',{exact:true}).waitFor();
+  await page.locator('.months a').nth(1).click();
+  assert.equal(await page.locator('.dates a').count(),29);
+  await page.getByText('No dated memories found for this day.').waitFor();
   await page.goto(base+'/timeline');
   await page.locator('.moment-card button').first().click();
   await dialog.locator('input').fill('Travel');

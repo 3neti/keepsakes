@@ -39,3 +39,6 @@
 !people.py
 !templates/people.html
 !static/people.js
+
+!templates/calendar.html
+!templates/memory.html

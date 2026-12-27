@@ -12,7 +12,7 @@ COPY static/justified-layout/ static/justified-layout/
 COPY static/album.js static/journal.js static/
 COPY static/gallery.js static/gallery.css static/
 COPY static/people.js static/albums.js static/albums.css static/timeline.js static/library.css static/library.js static/covers.svg static/session.js static/personal.css static/personal.js static/
-COPY templates/people.html templates/albums.html templates/timeline.html templates/library.html templates/saved.html templates/
+COPY templates/calendar.html templates/memory.html templates/people.html templates/albums.html templates/timeline.html templates/library.html templates/saved.html templates/
 RUN useradd --uid 10001 --no-create-home --home-dir /tmp --shell /usr/sbin/nologin keepsakes && chmod -R a+rX /app
 USER 10001:10001
 EXPOSE 8080
