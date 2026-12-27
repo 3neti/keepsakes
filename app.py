@@ -1,8 +1,10 @@
 """A loopback-only shelf of independently running local collections."""
+import atexit
 import asyncio
 import json
 import os
 import re
+import sqlite3
 import tomllib
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
@@ -14,6 +16,10 @@ from fastapi.responses import HTMLResponse, PlainTextResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
+from library_search import LibrarySearch
+
+search_index = LibrarySearch()
+atexit.register(search_index.close)
 BASE = Path(__file__).resolve().parent
 CATALOG = Path(os.environ.get("KEEPSAKES_CATALOG", Path.home() / "InstanceKeepsakes/library.toml"))
 HOST = "127.0.0.1"
@@ -78,6 +84,8 @@ def read_catalog(path, *, counts=True):
             pass
         cards.append(dict(title=row["title"], description=row["description"],
                           label=row["label"], links=links, count=count,
+                          search=row.get("search"), gateway=row.get("gateway"),
+                          python=row.get("python"), args=row.get("args", []),
                           port=port, url=f"/view/{port}/"))
     return cards
 
@@ -92,6 +100,27 @@ async def library():
     for card, online in zip(cards, statuses):
         card["online"] = online
     return templates.get_template("library.html").render(cards=cards, live=sum(statuses))
+
+
+@app.post("/search")
+async def search(request: Request):
+    if (request.headers.get("origin") != f"http://{HOST}:{PORT}"
+            or request.headers.get("content-type", "").split(";")[0] != "application/json"):
+        return PlainTextResponse("Local search only", status_code=403)
+    try:
+        payload = await request.json()
+        query = payload["query"]
+        port, offset = payload.get("port", 0), payload.get("offset", 0)
+        if (not isinstance(query, str) or len(query) > 160 or type(port) is not int
+                or not 0 <= port <= 65535 or type(offset) is not int or not 0 <= offset <= 1000000):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        return PlainTextResponse("Invalid search", status_code=400)
+    try:
+        cards = read_catalog(CATALOG, counts=False)
+        return await asyncio.to_thread(search_index.query, CATALOG.parent, cards, query, port, offset)
+    except (ValueError, KeyError, TypeError, OSError, sqlite3.Error):
+        return PlainTextResponse("Search unavailable", status_code=503)
 
 
 @app.api_route("/view/{port}/{path:path}", methods=["GET", "HEAD"])

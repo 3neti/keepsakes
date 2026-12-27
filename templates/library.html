@@ -15,8 +15,22 @@
 <main class="wrap">
 <div class="top">
   <div><p class="eyebrow">Personal archive</p><h1>Collections</h1></div>
-  <label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Filter collections" placeholder="Find a collection…" autocomplete="off"><kbd>/</kbd></label>
+  <label class="search"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input type="search" aria-label="Search library" placeholder="Search all collections…" autocomplete="off" spellcheck="false" maxlength="160"><kbd>/</kbd></label>
 </div>
+<section id="results" hidden aria-label="Search results">
+  <div class="tools">
+    <select id="scope" aria-label="Search within">
+      <option value="0">All collections</option>
+      {% for c in cards %}<option value="{{ c.port }}">{{ c.title }}</option>{% endfor %}
+    </select>
+    <button id="clear">Clear search ×</button>
+  </div>
+  <p id="summary" role="status"></p>
+  <div id="hits"></div>
+  <div class="tools" id="pager" hidden>
+    <button id="prev">← Previous</button><button id="next">Next →</button>
+  </div>
+</section>
 <section aria-label="Collections" class="grid">
 {% for c in cards %}
 <article>
@@ -37,8 +51,7 @@
 </article>
 {% else %}<p>No collections configured. Add a local library.toml to get started.</p>{% endfor %}
 </section>
-<p id="empty" hidden>No matching collections. <button>Clear search</button></p>
 <footer><span><i class="{{ 'ready' if live and live == cards|length else 'partial' }}"></i>{{ live }} of {{ cards|length }} viewers available</span><span aria-live="polite" id="count">{{ cards|length }} collections</span></footer>
 </main>
-<dialog id="about"><button aria-label="Close">×</button><h2>Private library</h2><p>This page runs on this computer. Each collection opens in its own local viewer. Anyone using this computer while the viewers are running may be able to open them.</p><p>Search here filters collections and sections. Open a collection to search inside it.</p><p>Counts reflect distinct media in each configured index. Availability means a viewer responded when this page loaded.</p><a href="/">Refresh status <span>↻</span></a></dialog>
+<dialog id="about"><button aria-label="Close">×</button><h2>Private library</h2><p>This page runs on this computer. Each collection opens in its own local viewer. Anyone using this computer while the viewers are running may be able to open them.</p><p>Search covers published page titles and text. Queries stay on this Mac. Private lookup fields and text inside images are excluded.</p><p>Counts reflect distinct media in each configured index. Availability means a viewer responded when this page loaded.</p><a href="/">Refresh status <span>↻</span></a></dialog>
 </body></html>

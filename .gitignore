@@ -12,3 +12,6 @@
 !/static/covers.svg
 !/tests/
 !/tests/test_library.py
+!/library_search.py
+!/launch.py
+!/tests/test_phase.py
