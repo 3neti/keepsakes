@@ -1,3 +1,4 @@
+import {statusBadge} from './widgets.js';
 (() => {
   const byId = id => document.getElementById(id);
   const records = JSON.parse(byId('events').textContent);
@@ -43,7 +44,7 @@
     const text = add(link, 'div');
     add(text, 'small', item.collection);
     add(text, 'strong', item.title);
-    if (item.status) add(text, 'span', item.status.replaceAll('_',' '), 'claim-state');
+    if (item.status) statusBadge(add(text, 'span', item.status.replaceAll('_',' '), 'claim-state'));
     if (item.date) {
       const day = item.date.slice(8,10) + ' ' + names[Number(item.date.slice(5,7))-1].slice(0,3);
       const clock = item.basis === 'Manual date' ? '' : ' · ' + item.date.slice(11,16);
@@ -68,6 +69,7 @@
     }
     more.hidden = shown >= selected.length;
     more.textContent = 'Show ' + Math.min(pageSize, selected.length - shown) + ' more';
+    byId('time-count').classList.toggle('ks-empty', !selected.length);
     byId('time-count').textContent = selected.length
       ? 'Showing ' + shown + ' of ' + selected.length + (selected.length === 1 ? ' entry' : ' entries')
       : 'No entries match these filters. Try another date or include estimated dates.';

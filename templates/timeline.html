@@ -10,7 +10,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Timeline · {{ app_name }}</title>
 <link rel="stylesheet" href="/static/library.css">
-<script src="/static/timeline.js" defer></script>
+<script type="module" src="/static/timeline.js"></script>
 {% if cloud %}<script src="/static/session.js" defer></script>{% endif %}
 <link rel="stylesheet" href="/static/shell.css">
 <script defer src="/static/shell.js"></script>
@@ -22,7 +22,7 @@
   <h1>Timeline</h1>
   <p class="explain">Redemptions use Manila time. Camera dates appear as recorded, with no time zone assumed.</p>
   {% if unavailable %}<p role="alert">Timeline unavailable for {{ unavailable|join(', ') }}. Rebuild the affected index.</p>{% endif %}
-  <div class="time-controls">
+  <div class="time-controls ks-filters">
     <label>Collection<select id="collection">
       <option value="">All collections</option>
       {% for card in cards %}<option value="{{ card.port }}">{{ card.title }}</option>{% endfor %}
@@ -30,7 +30,7 @@
     <label>Year<select id="year"><option value="">All years</option></select></label>
     <label>Month<select id="month"><option value="">All months</option></select></label>
     <label>Order<select id="order"><option value="desc">Newest first</option><option value="asc">Oldest first</option></select></label>
-    <button id="reset">Reset</button>
+    <button id="reset">Clear filters</button>
   </div>
   <div class="time-options">
     <label><input type="checkbox" id="estimated"> Include estimated dates <span id="estimated-count"></span></label>

@@ -1,3 +1,4 @@
+import {pesos, statusBadge} from './widgets.js';
 // Enhance frozen MkDocs records in place. Keep the original cells, links and order.
 const months = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
 const collator = new Intl.Collator('en', {numeric: true, sensitivity: 'base'});
@@ -31,17 +32,9 @@ function badge(cell) {
   const state = cell.textContent.trim();
   if (missing.test(state) || cell.children.length) return;
   const pill = document.createElement('span');
-  pill.className = 'ks-state';
-  if (/^(success|succeeded|redeemed)$/i.test(state)) pill.classList.add('ks-positive');
-  if (/failed|cancelled|withdrawn/i.test(state)) pill.classList.add('ks-negative');
-  if (/pending|prepared|locked/i.test(state)) pill.classList.add('ks-pending');
   pill.textContent = state;
+  statusBadge(pill);
   cell.replaceChildren(pill);
-}
-
-function pesos(cents) {
-  const digits = cents.padStart(3, '0');
-  return '₱' + BigInt(digits.slice(0,-2)).toLocaleString('en-US') + '.' + digits.slice(-2);
 }
 
 function tableBlock(table) {
@@ -189,7 +182,7 @@ export function journal(article, enabled) {
   if (article.dataset.ksJournal) return;
   if (!article.querySelector('.evidence-preview, .album .wide, .album .tiles figure') &&
       !Array.from(article.querySelectorAll('thead th')).some(h =>
-        ['Disbursed','Recorded value','Archive reference','Included total'].includes(h.textContent.trim()))) return;
+        ['Disbursed','Recorded value','Archive reference','Included total','Successful payouts','Cash instruction','Attempts'].includes(h.textContent.trim()))) return;
   article.dataset.ksJournal = 'ready';
   if (enabled('evidence')) evidence(article);
   if (!enabled('amounts') && !enabled('sorting')) return;

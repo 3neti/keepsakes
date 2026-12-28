@@ -73,3 +73,5 @@
 !/templates/shell.html
 !/static/shell.js
 !/static/shell.css
+!/static/widgets.js
+!/static/widgets.css

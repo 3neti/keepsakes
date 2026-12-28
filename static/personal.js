@@ -186,9 +186,16 @@
           refresh();
         });
       }
+      status.classList.toggle('ks-empty', !results.childElementCount);
       status.textContent = !items.length ? 'Open a collection and choose ☆ Favorite or Note & tags to save a page.'
+        : !results.childElementCount ? 'No matching saved pages. Clear filters to see all saved pages.'
         : results.childElementCount + ' of ' + items.length + ' saved';
     }
+    saved.querySelector('#reset').onclick = () => {
+      query.value = collection.value = tag.value = '';
+      favorites.checked = false;
+      draw();
+    };
     saved.oninput = draw;
     refresh();
   }

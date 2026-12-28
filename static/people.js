@@ -126,6 +126,7 @@
   }
 
   function directory(people) {
+    status.classList.toggle('ks-empty', !people.length);
     status.textContent = people.length ? 'Open a profile to review its linked pages.' :
       'Create your first profile here or choose + Person on an archive page. You decide which records belong together.';
     if (people.length) filter(tools,grid);
@@ -244,6 +245,7 @@
     const id = location.hash.slice(1);
     grid.replaceChildren();
     tools.replaceChildren();
+    status.classList.remove('ks-empty');
     status.textContent = 'Loading…';
     heading.textContent = 'People';
     if (id) add(tools,'a','← All people',{href:'/people'});

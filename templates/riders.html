@@ -20,7 +20,7 @@
     <button data-kind="" aria-pressed="true">All</button>
     {% for kind, count in counts.items() %}<button data-kind="{{ kind }}" aria-pressed="false">{{ kind }} · {{ count }}</button>{% endfor %}
   </nav>
-  <div class="lookup">
+  <div class="lookup ks-filters">
     <input type="search" placeholder="Message, domain, Pay Code…" aria-label="Search Rider content" autocomplete="off">
     <select id="source" aria-label="Source"><option value="">All sources</option>{% for name in labels %}<option>{{ name }}</option>{% endfor %}</select>
     <select id="design" aria-label="Stamp design"><option value="">All designs</option>{% for name in designs %}<option>{{ name }}</option>{% endfor %}</select>

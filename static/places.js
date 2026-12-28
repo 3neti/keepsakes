@@ -110,11 +110,13 @@
     heading.textContent='Places';
     tools.replaceChildren();
     grid.replaceChildren();
+    status.classList.remove('ks-empty');
     status.textContent='Loading…';
     if (id) add(tools,'a','← All places',{href:'/places'});
     try {
       const result=id?await api('show',{place:id}):await api('list');
       if (request!==sequence) return;
+      status.classList.toggle('ks-empty', !id && !result.length);
       if (!id) {
         status.textContent='Name a location on the Memory Map or create a place here. Use + Place on a memory to link it, even without GPS.';
         control(tools,'New place',()=>{

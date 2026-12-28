@@ -47,7 +47,7 @@
     {% for year, items in years.items() %}
       <h3>{{ year }}</h3>
       <div class="day-list">{% for item in items %}{{ memory(item) }}{% endfor %}</div>
-    {% else %}<p>No dated memories found for this day.</p>{% endfor %}
+    {% else %}<p class="ks-empty">No dated memories found for this day.</p>{% endfor %}
   </section>
 </main>
 </body></html>

@@ -1,0 +1,60 @@
+/* Shared components use the shell palette, including in decorated MkDocs pages. */
+body .ks-filters, .unified .lookup.ks-filters, .rx-directory #rx-filter.ks-filters {
+  display:flex; align-items:end; flex-wrap:wrap; gap:12px; margin:20px 0 14px; padding:16px;
+  background:var(--ks-paper); border:1px solid var(--ks-line); border-radius:var(--ks-radius);
+  color:var(--ks-pine); font:500 14px/1.45 var(--ks-ui);
+}
+body .ks-filters label:not(:has([type=checkbox])) {
+  display:grid; gap:5px; flex:1 1 170px; min-width:0; font-size:14px; font-weight:600;
+}
+body .ks-filters :is(input:not([type=checkbox]),select), #rx-filter.ks-filters :is(input,select) {
+  box-sizing:border-box; max-width:100%; min-width:0; min-height:44px; margin:0;
+  padding:9px 11px; background:white; color:var(--ks-ink); border:1px solid #aebfb5; border-radius:9px;
+  font:400 15px/1.4 var(--ks-ui);
+}
+body .ks-filters label :is(input:not([type=checkbox]),select) { width:100% }
+body .ks-filters > label:has([type=checkbox]) { align-self:center }
+body .ks-filters > button,#rx-filter.ks-filters .ks-clear,body #more {
+  min-height:44px; padding:9px 14px; border-radius:9px; color:var(--ks-pine); background:var(--ks-wash);
+  font:600 14px/1.4 var(--ks-ui); border:1px solid #c7d7cc; cursor:pointer; text-decoration:none;
+}
+body .ks-filters > button:hover,#rx-filter.ks-filters .ks-clear:hover,body #more:hover {
+  background:var(--ks-pine); color:white;
+}
+body .ks-filters :is(input,button,select):focus-visible { outline:3px solid #a56627; outline-offset:2px }
+body .ks-filters output { align-self:center }
+body .ks-empty, #rx-filter .ks-empty {
+  display:block; flex-basis:100%; border:1px dashed #b8cabb; border-radius:var(--ks-radius);
+  padding:18px; background:var(--ks-wash); color:var(--ks-pine); font:500 15px/1.5 var(--ks-ui);
+}
+body .ks-empty[hidden] { display:none }
+body :is(.exhibits article,#story-pages>a,.moment-card,.day-item,.grid>article,#profiles details,#album-grid section,#people-grid>*,#ks-results section,.rx-rider,.ks-evidence) {
+  background-color:var(--ks-paper); border:1px solid var(--ks-line); border-radius:var(--ks-radius);
+  box-shadow:0 2px 6px #163c3806;
+}
+#ks-results section { padding:18px; margin:12px 0 }
+body :is(.day-item,.moment-card,#people-grid>a,.grid>article):is(:hover,:focus-within) { border-color:#88a494 }
+body :is(.ks-row,.ks-album-actions,#people-tools,#album-tools) button { border-radius:9px; min-height:38px; font:550 14px/1.35 var(--ks-ui) }
+body .ks-state {
+  display:inline-block; justify-self:start; width:fit-content; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  background:#e9eef2; color:#34465a; border-radius:14px; padding:4px 9px; font:600 12px/1.35 var(--ks-ui);
+}
+body .ks-state.ks-positive { background:#d9f2e5; color:#11513b }
+body .ks-state.ks-negative { background:#fce5df; color:#902e23 }
+body .ks-state.ks-pending { background:#fff0cc; color:#75470a }
+.unified small.ks-state { margin-top:5px }
+body .ledger,.md-typeset .ks-finance,body .rx-total,.unified li strong,.unified summary { font-variant-numeric:tabular-nums }
+body .ledger { margin:16px 0; border-radius:var(--ks-radius); background:var(--ks-pine); gap:18px }
+body .ledger b { margin:4px 0; font-size:clamp(25px,3vw,32px) }
+body .ledger #span { color:#e7f3eb; font-size:13px }
+body .claims ol { background:var(--ks-paper); border-radius:var(--ks-radius) }
+body .claims li { padding:15px 14px }
+body .claims li:is(:hover,:focus-within), .md-typeset [data-ks-ledger] tbody tr:hover { background:var(--ks-wash) }
+.md-typeset [data-ks-ledger] th[aria-sort] { background:var(--ks-wash); color:var(--ks-pine) }
+.md-typeset [data-ks-ledger] .ks-sort { min-height:32px }
+@media(max-width:600px) {
+  body .ks-filters :is(input:not([type=checkbox]),select) { font-size:16px }
+  body .ks-filters > :is(select,button,input[type=search]) { width:100% }
+  body .ledger { padding:18px; gap:12px; font-size:13px }
+  body .ledger > div:last-child { flex-basis:100%; padding-top:12px; border-top:1px solid #ffffff40 }
+}

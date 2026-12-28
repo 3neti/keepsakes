@@ -28,6 +28,7 @@
         visible++;
       }
     }
+    root.querySelector('[role=status]').classList.toggle('ks-empty', !visible);
     root.querySelector('[role=status]').textContent = visible ?
       visible + (visible === 1 ? ' result' : ' results') : 'No matching content. Try clearing filters.';
   }

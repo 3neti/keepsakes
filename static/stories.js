@@ -249,11 +249,13 @@
     pages.replaceChildren();
     tools.replaceChildren();
     heading.textContent='Stories';
+    status.classList.remove('ks-empty');
     status.textContent='Loading…';
     if (id) add(tools,'a','← All stories',{href:'/stories'});
     try {
       const result=id?await api('show',{story:id}):await api('list');
       if (request!==sequence) return;
+      status.classList.toggle('ks-empty', !id && !result.length);
       if (id && mode==='read' && result.entries.length) {
         heading.textContent=result.name;
         return book(result);

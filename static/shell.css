@@ -1,3 +1,4 @@
+@import url("./widgets.css");
 :root {
   --ks-pine:#214e40; --ks-ink:#232e29; --ks-muted:#59665e; --ks-paper:#fffef9;
   --ks-canvas:#f8f7f1; --ks-line:#dfdfd5; --ks-wash:#e8efe8; --ks-radius:12px;

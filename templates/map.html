@@ -22,7 +22,7 @@
   <span>{{ count }} mapped memories · {{ groups|length }} approximate locations</span></div>
   {% if unavailable %}<p>Location index unavailable for {{ unavailable|join(', ') }}.</p>{% endif %}
   {% if groups %}
-  <div class="map-controls">
+  <div class="map-controls ks-filters">
     <button id="fit">Show all</button>
     <button id="closer" aria-label="Zoom in">+</button><button id="farther" aria-label="Zoom out">−</button>
     <label>Location <select id="place"><option value="">All locations</option>

@@ -120,6 +120,7 @@
   function show(album) {
     const key = {album:album.id,version:album.version};
     heading.textContent = album.name;
+    status.classList.toggle('ks-empty', !album.items.length);
     status.textContent = album.items.length ? album.items.length + (album.items.length === 1 ? ' page' : ' pages') :
       'Open the Timeline, Saved or an archive page and choose + Album to add a page.';
     control(tools,'Rename',()=>editName(album));
@@ -167,6 +168,7 @@
       if (request !== renderId) return;
       if (id) {show(result);return;}
       control(tools,'New album',()=>editName());
+      status.classList.toggle('ks-empty', !result.length);
       status.textContent = result.length ? 'Open an album to browse or arrange its pages.' :
         'Collect pages from different archives without copying the originals. Start here or choose + Album on the Timeline.';
       for (const album of result) {

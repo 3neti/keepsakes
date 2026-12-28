@@ -404,6 +404,14 @@
       }
       if ([...design.options].some(option => option.value === prior.design)) design.value = prior.design;
     }
+    filters.classList.add('ks-filters');
+    const clear = add(filters, 'button', 'Clear filters', 'ks-clear');
+    clear.type = 'button';
+    clear.onclick = () => {
+      selected = field.value = '';
+      if (design) design.value = '';
+      update();
+    };
     const count = add(filters, 'output');
     count.setAttribute('aria-live', 'polite');
     let selected = Object.hasOwn(sources, prior.source) ? prior.source : '';
@@ -421,7 +429,8 @@
       });
       for (const extra of extras) extra.hidden = Boolean(field.value || (selected && selected !== extra.dataset.extra));
       for (const b of choices.children) b.setAttribute('aria-pressed', String(b.value === selected));
-      count.textContent = !items.length ? 'No recorded items' : visible + ' of ' + items.length +
+      count.classList.toggle('ks-empty', !visible);
+      count.textContent = items.length && !visible ? 'No matches. Clear filters to see all records.' : !items.length ? 'No recorded items' : visible + ' of ' + items.length +
         (report ? ' reports' : parts[0] === 'redeemers' ? ' source entries' : '');
     }
     for (const [key, label] of Object.entries({'': 'All sources', ...sources})) {
@@ -471,7 +480,7 @@
   const amount = add(hero, 'div', '', 'rx-total');
   add(amount, 'strong', (summary.minor / 100).toLocaleString('en-PH', {style:'currency', currency:'PHP'}));
   const period = presentation.periods?.total;
-  const dates = period && period.minor === summary.minor ? ' ' + period.text : '';
+  const dates = period && period.minor === summary.minor ? ' ' + period.text : ' · Date range unavailable';
   add(amount, 'span', 'Recorded disbursements' + dates);
   add(dash, 'h2', 'Redemption evidence');
   const evidence = add(dash, 'div', '', 'rx-evidence');
@@ -499,7 +508,7 @@
     const info = add(a, 'span');
     add(info, 'strong', row.title);
     add(info, 'span', row.date.slice(0,16).replace('T',' ') + ' · Manila');
-    add(a, 'em', row.status.replaceAll('_',' '));
+    add(a, 'em', row.status.replaceAll('_',' ')).dataset.badge = '';
   }
   add(dash, 'p', 'Figures reflect the archived application records. Disbursements have no independent provider reconciliation.');
   article.append(original);

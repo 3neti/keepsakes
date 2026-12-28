@@ -1,6 +1,10 @@
 (() => {
   const shell = document.getElementById('ks-shell');
   if (!shell) return;
+  const badges = document.querySelectorAll('[data-badge]');
+  if (badges.length) {
+    import('./widgets.js').then(({statusBadge}) => badges.forEach(statusBadge));
+  }
   const nav = shell.querySelector('#ks-nav');
   const dock = shell.querySelector('#ks-dock');
   const open = shell.querySelector('#ks-open');
@@ -39,8 +43,8 @@
   close.textContent = 'Close ×';
   close.onclick = () => drawer.close();
   drawer.append(close);
-  shell.append(drawer);
   open.onclick = () => {
+    shell.append(drawer);
     drawer.append(nav);
     drawer.showModal();
     document.documentElement.classList.add('ks-lock');
@@ -48,6 +52,7 @@
   function restoreMenu() {
     collapse();
     dock.append(nav);
+    drawer.remove();
     document.documentElement.classList.remove('ks-lock');
     if (mobile.matches) open.focus();
   }

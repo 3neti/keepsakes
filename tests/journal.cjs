@@ -56,6 +56,8 @@ const fixture = `<meta charset="utf-8"><link rel="stylesheet" href="/static/gall
     assert.equal(await page.locator('.ks-evidence a').getAttribute('href'),'../assets/image.jpg');
     assert.deepEqual(await page.locator('.ks-pesos').allTextContents(),['₱0.01','₱1,000.00']);
     assert.equal(await page.locator('#codes .ks-sort').count(),3);
+    assert.equal(await page.locator('#attempts .ks-positive').count(),3);
+    assert.equal(await page.locator('#attempts .ks-pending').count(),1);
     const rows = () => page.locator('#attempts tbody tr').evaluateAll(rs=>rs.map(r=>r.id).join(''));
     const amount = page.locator("#attempts th button").last();
     await amount.press('Enter');
@@ -76,6 +78,36 @@ const fixture = `<meta charset="utf-8"><link rel="stylesheet" href="/static/gall
       assert.equal(await page.locator('.ks-finance').count()>0,widget==='amounts');
       assert.equal(await page.locator('.ks-evidence').count()>0,widget==='evidence');
     }
+    const results = await page.evaluate(async () => {
+      const {financialSummary, sortableList, statusBadge} = await import('/static/widgets.js');
+      const panel = document.createElement('div');
+      panel.innerHTML = '<span id="paid"></span><span id="total"></span><span id="span"></span>';
+      const list = document.createElement('ol');
+      const order = document.createElement('select');
+      order.add(new Option('Default', ''));
+      order.add(new Option('Highest', 'high'));
+      for (const [day, minor] of [['2026-01-01','0'],['2026-01-02','101'],['2026-01-03','99'],['2026-01-04','']]) {
+        const row = document.createElement('li');
+        Object.assign(row.dataset, {day, minor});
+        list.append(row);
+      }
+      const rows = [...list.children];
+      const sort = sortableList(order, rows, {high: row => row.dataset.minor ? -BigInt(row.dataset.minor) : null});
+      const read = items => {
+        financialSummary(items, panel);
+        return [...panel.children].map(el => el.textContent);
+      };
+      order.value = 'high';
+      sort();
+      const sorted = [...list.children];
+      const rejected = document.createElement('span');
+      rejected.textContent = 'Payout rejected';
+      statusBadge(rejected);
+      return [sorted.map(row => row.dataset.minor), read(sorted), read([rows[0]]), read([]),
+        rejected.classList.contains('ks-negative')];
+    });
+    assert.deepEqual(results, [['101','99','0',''], ['3','₱2.00','2026-01-01 to 2026-01-03'],
+      ['1','₱0.00','2026-01-01 to 2026-01-01'], ['0','—','No successful disbursements'], true]);
     assert.deepEqual(errors,[]);
     console.log('Journal checks passed');
   } finally { await browser.close(); }

@@ -39,6 +39,7 @@ async function find(query, signal) {
     if (signal.aborted) return;
     const end = offset + rows.length;
     const summary = total ? `${offset + 1}–${end} of ${total} matching pages` : 'No matching pages. Try fewer words.';
+    byId('summary').classList.toggle('ks-empty', !total);
     byId('summary').textContent = summary + (missing.length ? ' Index unavailable for ' + missing.join(', ') + '.' : '');
     hits.replaceChildren(...rows.map(resultLink));
     byId('pager').hidden = total <= 15;
