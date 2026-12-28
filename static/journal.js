@@ -53,7 +53,10 @@ function ledger(table, titles, enabled) {
   const rows = Array.from(body.rows);
   if (!rows.length || rows.some(row => row.cells.length !== titles.length)) return;
   const headers = Array.from(table.tHead.rows[0].cells);
-  const values = rows.map(row => Array.from(row.cells, cell => cell.textContent.trim()));
+  const values = rows.map(row => Array.from(row.cells, cell => {
+    const dates = cell.querySelector('.ks-period');
+    return (dates ? cell.textContent.replace(dates.textContent, '') : cell.textContent).trim();
+  }));
   table.dataset.ksLedger = '';
   const note = document.createElement('div');
   note.className = 'ks-sort-note';

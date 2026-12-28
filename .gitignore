@@ -103,3 +103,5 @@
 !/static/redemption.js
 !/tests/test_redemption.py
 !/directories.py
+!/periods.py
+!/static/periods.js

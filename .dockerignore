@@ -58,3 +58,5 @@
 !redemption.py
 !static/redemption.css
 !static/redemption.js
+!periods.py
+!static/periods.js

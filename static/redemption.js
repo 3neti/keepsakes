@@ -1,6 +1,7 @@
 // Enhance the original Material pages only when a matching archive index exists.
 (() => {
-  const config = JSON.parse(document.querySelector('meta[name="ks-presentation"]').content).redemption;
+  const presentation = JSON.parse(document.querySelector('meta[name="ks-presentation"]').content);
+  const config = presentation.redemption;
   const article = document.querySelector('article.md-content__inner');
   const menu = document.querySelector('.md-nav--primary > .md-nav__list');
   const root = location.pathname.match(/^\/view\/\d+\//)?.[0];
@@ -269,7 +270,9 @@
   }
   const amount = add(hero, 'div', '', 'rx-total');
   add(amount, 'strong', (summary.minor / 100).toLocaleString('en-PH', {style:'currency', currency:'PHP'}));
-  add(amount, 'span', 'Recorded disbursements');
+  const period = presentation.periods?.total;
+  const dates = period && period.minor === summary.minor ? ' ' + period.text : '';
+  add(amount, 'span', 'Recorded disbursements' + dates);
   add(dash, 'h2', 'Redemption evidence');
   const evidence = add(dash, 'div', '', 'rx-evidence');
   for (const [slug, label] of Object.entries(groups.Evidence)) {

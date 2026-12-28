@@ -31,6 +31,7 @@ from settings import Settings, environment
 from library_search import LibrarySearch
 import timeline
 import redemption
+import periods
 
 search_index = LibrarySearch()
 atexit.register(search_index.close)
@@ -177,6 +178,8 @@ def decorate(content, display=None):
                b'<script defer src="/static/places.js"></script>'
                b'<script defer src="/static/people.js"></script>'
                b'<script defer src="/static/personal.js"></script>')
+    if display.get("periods"):
+        assets = b'<script defer src="/static/periods.js"></script>' + assets
     if "redemption" in display:
         assets = (b'<link rel="stylesheet" href="/static/redemption.css">'
                   b'<script defer src="/static/redemption.js"></script>') + assets
@@ -431,7 +434,9 @@ async def view(port: int, path: str, request: Request):
         return PlainTextResponse("Unknown collection or path", status_code=404)
 
     def render_page(content):
-        return decorate(content, redemption.display(CATALOG.parent, cards[port], path, content))
+        display = redemption.display(CATALOG.parent, cards[port], path, content)
+        spans = periods.lookup(CATALOG.parent, cards[port], path)
+        return decorate(content, dict(display, periods=spans) if spans else display)
 
     if cards[port].get("herd_site") or (settings.cloud and not settings.herd):
         if cards[port].get("herd_site"):

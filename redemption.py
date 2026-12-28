@@ -8,6 +8,7 @@ from pathlib import Path
 from urllib.parse import urljoin, urlsplit
 
 import timeline
+import periods
 
 
 def summarize(folder):
@@ -207,6 +208,7 @@ if __name__ == "__main__":
     sources = {"claims": [""], "paired": ["primary", "commercial"]}[card["timeline"]["kind"]]
     root = app.CATALOG.parent
     result = build(root, card, dict(zip(sources, args.snapshots, strict=True)))
+    periods.publish(root, card, periods.archive_pages(dict(zip(sources, args.snapshots, strict=True))))
     publish_riders(root, card, result["summaries"])
     timeline.write_index(index(root, card), result)
     print({key: value for key, value in result["summaries"][""].items() if key != "recent"})

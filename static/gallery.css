@@ -119,3 +119,5 @@
 .md-typeset .album .wide:has(.md-typeset__scrollwrap) { overflow:visible }
 .md-typeset .album .wide .md-typeset__scrollwrap { overflow-x:auto }
 .md-typeset [data-ks-ledger] .ks-money { font-variant-numeric:tabular-nums }
+.md-typeset .ks-period { color:#50675b; font-weight:400; font-size:.94em; white-space:normal }
+.md-typeset td .ks-period { display:block; min-width:10em; font-size:12px; margin-top:3px }

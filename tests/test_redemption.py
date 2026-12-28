@@ -168,3 +168,43 @@ class RiderTests(unittest.TestCase):
                              {"primary/pay-codes/pay-code-000001/": {"message": "primary"}})
             self.assertFalse(redemption.page_riders(root, dict(card, identity="other"), route, content))
             self.assertFalse(redemption.page_riders(root, card, "primary/selfie/", content))
+
+
+class PeriodTests(unittest.TestCase):
+    def test_completed_manila_dates_exclude_failed_and_unrecorded_amounts(self):
+        import periods
+        row = dict(status="succeeded", currency="PHP", disbursed_amount_minor=1050,
+                   completed_at="2026-10-31T16:00:00Z", redeemer="r1", settlement_mode="provider_payout")
+        groups = periods.claims([
+            dict(row, completed_at="2026-12-25T02:00:00+00:00", settlement_mode="account_funding"),
+            dict(row, status="pending", completed_at=None),
+            dict(row, status="execution_failed", completed_at="2026-01-01T10:00:00Z"),
+            dict(row, disbursed_amount_minor=None, completed_at="2026-12-30T02:00:00Z"),
+            row,
+        ])
+        for key in ("total", "r1"):
+            self.assertEqual(periods.period(groups[key]), dict(minor=2100, text="from 1 Nov 2026 to 25 Dec 2026"))
+        for key in ("2026-11", "provider_payout"):
+            self.assertEqual(periods.period(groups[key]), dict(minor=1050, text="on 1 Nov 2026"))
+        self.assertIsNone(periods.period([]))
+
+    def test_repeated_redeemer_ids_have_independent_ranges(self):
+        import periods
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            sources = {}
+            for source, day in (("primary", "01"), ("commercial", "13")):
+                dest = root/source
+                dest.mkdir()
+                row = dict(status="succeeded", currency="PHP", disbursed_amount_minor=100,
+                           completed_at=f"2026-11-{day}T01:00:00Z", redeemer="redeemer-000001")
+                (dest/"redemptions.json").write_text(json.dumps(dict(records=[row])))
+                sources[source] = dest
+            pages = periods.archive_pages(sources)
+            card = dict(port=9000, identity="fixture", timeline=dict(kind="paired"))
+            periods.publish(root, card, pages)
+            self.assertEqual(periods.lookup(root, card, "index.html")["total"]["text"],
+                             "from 1 Nov 2026 to 13 Nov 2026")
+            self.assertEqual(periods.lookup(root, card, "commercial/redeemers/redeemer-000001/")["total"]["text"],
+                             "on 13 Nov 2026")
+            self.assertIsNone(periods.lookup(root, dict(card, identity="other"), "summary/"))
