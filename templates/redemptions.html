@@ -7,9 +7,11 @@
 <link rel="stylesheet" href="/static/library.css">
 <script defer src="/static/redemptions.js"></script>
 {% if cloud %}<script defer src="/static/session.js"></script>{% endif %}
+<link rel="stylesheet" href="/static/shell.css">
+<script defer src="/static/shell.js"></script>
 </head>
 <body class="unified">
-<header><div class="wrap bar"><a href="/" class="brand">{{ app_name }}</a><a href="/redeemers">Redeemers</a><a href="/timeline">Timeline</a></div></header>
+{% include 'shell.html' %}
 <main class="wrap claims">
   <p class="eyebrow">X-Change Testing &amp; X-PayOut</p>
   <h1>Unified Redemptions</h1>

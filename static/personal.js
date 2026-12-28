@@ -79,7 +79,8 @@
 
   async function collection() {
     const header = document.querySelector('.md-header__inner');
-    if (header && !header.querySelector('.ks-home')) {
+    const shell = document.getElementById('ks-shell');
+    if (!shell && header && !header.querySelector('.ks-home')) {
       const home = add(header, 'a', 'Home', {
         href: '/', className: 'ks-home', title: 'Back to My Keepsakes'
       });
@@ -93,7 +94,7 @@
     bar.className = 'ks-row';
     bar.id = 'ks-tools';
     (document.querySelector('article.md-content__inner') || document.querySelector('main') || document.body).prepend(bar);
-    add(bar, 'a', 'My Keepsakes', {href: '/'});
+    if (!shell) add(bar, 'a', 'My Keepsakes', {href: '/'});
     const config = document.querySelector('meta[name="ks-presentation"]');
     const display = config && JSON.parse(config.content);
     const sections = Object.entries(display?.sections || {});
@@ -122,7 +123,7 @@
     window.KeepsakePeople?.button(bar, {...key, title});
     window.KeepsakePlaces?.button(bar, {...key, title});
     window.KeepsakeStories?.button(bar, {...key, title});
-    add(bar, 'a', 'Saved', {href: '/saved'});
+    if (!shell) add(bar, 'a', 'Saved', {href: '/saved'});
     const buttons = add(bar, 'div', '', {className: 'ks-row'});
     function draw(state) {
       buttons.replaceChildren();

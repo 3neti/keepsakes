@@ -80,6 +80,31 @@ links = { Photos = "photos" }
         self.assertEqual(options, dict(layout="album", widgets=["lightbox", "saved"],
                                        density="compact", sections={"<b>": "photos"}))
 
+    async def test_shell_follows_available_collections_on_library_and_archive_pages(self):
+        with self.catalog.open("a") as f:
+            f.write("""
+[[collection]]
+title = "Herd private"
+label = "Archive"
+description = "Protected"
+port = 9102
+index = "another.json"
+herd_site = true
+""")
+        archive = app.decorate(b'<html><head></head><body dir="ltr"><main>Archive</main></body></html>').decode()
+        self.assertIn('<body dir="ltr">', archive)
+        self.assertIn('<main>Archive</main>', archive)
+        for page in [archive, (await self.client.get("/saved")).text, (await self.client.get("/people")).text]:
+            self.assertEqual(page.count('id="ks-shell"'), 1)
+            self.assertIn('/static/shell.js', page)
+            self.assertIn('/static/shell.css', page)
+            self.assertIn('href="/#library-search"', page)
+            self.assertIn('href="/view/9101/"', page)
+            self.assertIn('Example &lt;album&gt;', page)
+            self.assertNotIn('Herd private', page)
+            self.assertNotIn('id="ks-museum"', page)
+            self.assertNotIn('index.json', page)
+
     async def test_invalid_presentation_rejected(self):
         base = self.catalog.read_text()
         for invalid in ('layout="script"', 'widgets=["remote"]', 'widgets=["saved","saved"]',

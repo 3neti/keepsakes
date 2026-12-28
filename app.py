@@ -169,6 +169,21 @@ VIEW_POLICY = (
         "object-src 'none'; base-uri 'none'; form-action 'none'"
     )
 
+def library_navigation():
+    try:
+        cards = read_catalog(CATALOG, counts=False)
+        unified = settings.herd and bool(redeemers.directory(CATALOG.parent, cards))
+        museum = next((c["url"] + "stamp-museum/" for c in cards
+                       if c.get("herd_site") and stamps.museum(CATALOG.parent, c)), None)
+        return dict(collections=[(c["url"], c["title"]) for c in cards],
+                    unified=unified, museum=museum)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError):
+        return dict(collections=[], unified=False, museum=None)
+
+
+templates.globals["library_navigation"] = library_navigation
+
+
 def decorate(content, display=None):
     if display is None:
         display = presentation({}, {})
@@ -193,7 +208,10 @@ def decorate(content, display=None):
                    b'<script type="module" src="/static/gallery.js"></script>')
     if settings.cloud:
         assets += b'<script defer src="/static/session.js"></script>'
-    return content.replace(b"</head>", assets + b"</head>", 1)
+    assets += b'<link rel="stylesheet" href="/static/shell.css"><script defer src="/static/shell.js"></script>'
+    page = content.replace(b"</head>", assets + b"</head>", 1)
+    shell = templates.get_template("shell.html").render().encode()
+    return re.sub(rb"<body(?:\s[^>]*)?>", lambda m: m[0] + shell, page, count=1, flags=re.I)
 
 
 collections = {}
@@ -276,8 +294,7 @@ async def library():
     day, counts = await asyncio.gather(
         asyncio.to_thread(on_this_day, cards, datetime.now(ZoneInfo("Asia/Manila")).date()),
         asyncio.to_thread(library_counts, settings.data))
-    return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day, counts=counts,
-                                                        unified=settings.herd and bool(redeemers.directory(CATALOG.parent, cards)))
+    return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day, counts=counts)
 
 
 @app.get("/map", response_class=HTMLResponse)

@@ -1,6 +1,6 @@
 // Cloud-only. The login gateway owns the session and the logout endpoint.
 (() => {
-  const target = document.querySelector('#ks-tools') || document.querySelector('header .bar');
+  const target = document.querySelector('#ks-account') || document.querySelector('#ks-tools') || document.querySelector('header .bar');
   if (target) {
     const button = document.createElement('button');
     button.type = 'button';

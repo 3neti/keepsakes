@@ -7,9 +7,11 @@
 <link rel="stylesheet" href="/static/library.css">
 <script defer src="/static/redeemers.js"></script>
 {% if cloud %}<script defer src="/static/session.js"></script>{% endif %}
+<link rel="stylesheet" href="/static/shell.css">
+<script defer src="/static/shell.js"></script>
 </head>
 <body class="unified">
-<header><div class="wrap bar"><a href="/" class="brand">{{ app_name }}</a><a href="/people">People</a><a href="/timeline">Timeline</a></div></header>
+{% include 'shell.html' %}
 {% macro history(rows) %}
 <ol>
 {% for row in rows %}

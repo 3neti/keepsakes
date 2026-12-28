@@ -12,12 +12,11 @@
 <script src="/static/albums.js" defer></script>
 <script src="/static/places.js" defer></script>
 <script src="/static/map.js" defer></script>
+<link rel="stylesheet" href="/static/shell.css">
+<script defer src="/static/shell.js"></script>
 </head>
 <body>
-<header><div class="wrap bar">
-  <a href="/" class="brand"><svg aria-hidden="true" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#234e41"/><path d="M10 10h6v21h-6zm9 0h3v21h-3zm5 1 4-1 5 20-4 1z" fill="#fbefd4"/><path d="M10 15h6m-6 12h6" stroke="#234e41"/></svg>{{ app_name }}</a>
-  <a href="/calendar">Calendar</a><a href="/">Collections</a><a href="/places">Places</a> <a href="/people">People</a><a href="/timeline">Timeline</a>
-</div></header>
+{% include 'shell.html' %}
 <main class="wrap atlas">
   <div class="top"><div><p class="eyebrow">Memory locations · Offline</p><h1>Memory Map</h1></div>
   <span>{{ count }} mapped memories · {{ groups|length }} approximate locations</span></div>
