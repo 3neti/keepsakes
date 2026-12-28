@@ -57,6 +57,17 @@ export async function openGallery(items, selected, returnFocus) {
         organize.type = 'button';
         organize.textContent = 'Organize';
         bar.append(caption, action, organize);
+        const updateMark = () => {
+          const item = slides[viewer.currIndex];
+          const personal = window.KeepsakePersonal;
+          if (!personal || !item) return;
+          const flags = personal.marks(personal.sources(item.link, sourcePage(item)));
+          organize.textContent = flags.length ? (flags[0].startsWith('★') ? '★ Organize' : '✓ Organize') : 'Organize';
+          organize.title = flags.join(' · ');
+          organize.setAttribute('aria-label', ['Organize', ...flags].join(' · '));
+        };
+        document.addEventListener('ks-badges', updateMark);
+        viewer.on('destroy', () => document.removeEventListener('ks-badges', updateMark));
         viewer.on('change', () => {
           const item = slides[viewer.currIndex];
           caption.textContent = item.alt;
@@ -64,6 +75,7 @@ export async function openGallery(items, selected, returnFocus) {
           const personal = window.KeepsakePersonal;
           const pages = personal?.sources(item.link, sourcePage(item)) || [];
           organize.hidden = !pages.length;
+          updateMark();
           action.hidden = pages.length > 1;
           organize.onclick = () => {
             viewer.on('destroy', () => setTimeout(() => {
@@ -79,6 +91,7 @@ export async function openGallery(items, selected, returnFocus) {
   });
   viewer.on('destroy', () => opener.focus({preventScroll: true}));
   viewer.init();
+  window.KeepsakePersonal?.refreshBadges();
 }
 
 // Only published, same-collection image routes may become slides.

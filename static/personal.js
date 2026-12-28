@@ -16,6 +16,7 @@
     if (!response.ok) throw Error(response.status === 409
       ? 'This page changed in another tab. Refresh before editing.'
       : 'Could not access saved pages. Check the viewer and try again.');
+    if (action === 'save') refreshBadges();
     return response.json();
   }
 
@@ -111,6 +112,59 @@
     return [...pages.values()];
   }
 
+  const labels = {favorite:'★ Favorite', annotated:'Saved', album:'Album',
+    person:'Person', place:'Place', story:'Story'};
+  const statusKey = page => page.port + '/' + page.path;
+  let statuses = new Map();
+  let revision = 0;
+
+  function marks(pages) {
+    const matches = pages.map(page => statuses.get(statusKey(page))).filter(Boolean);
+    const result = [];
+    for (const [flag, label] of Object.entries(labels)) {
+      const count = matches.filter(item => item[flag]).length;
+      if (count) result.push(pages.length > 1 ? label + ' ' + count + '/' + pages.length : label);
+    }
+    return result;
+  }
+
+  function paintBadges() {
+    for (const node of document.querySelectorAll('[data-organize],a.day-item')) {
+      const pages = sources(node, node.dataset.organize || node.href);
+      const values = marks(pages);
+      const memory = node.matches('a.day-item');
+      const old = memory ? node.querySelector('.ks-marks') : node.nextElementSibling;
+      const existing = old?.classList.contains('ks-marks') ? old : null;
+      if (!values.length) {
+        existing?.remove();
+        continue;
+      }
+      const group = existing || document.createElement('span');
+      group.className = 'ks-marks';
+      group.replaceChildren();
+      for (const value of values) add(group,'span',value,{className:value.startsWith('★') ? 'ks-star' : ''});
+      if (!existing) {
+        if (memory) node.querySelector('strong')?.parentElement.append(group);
+        else node.after(group);
+      }
+    }
+    document.dispatchEvent(new Event('ks-badges'));
+  }
+
+  async function refreshBadges() {
+    if (!document.querySelector('[data-organize],a.day-item,.pswp')) return;
+    const request = ++revision;
+    try {
+      const rows = await api('badges');
+      if (request !== revision) return;
+      statuses = new Map(rows.map(row => [statusKey(row),row]));
+    } catch {
+      if (request !== revision) return;
+      statuses.clear();
+    }
+    paintBadges();
+  }
+
   function organize(pages, done, notesOnly = false) {
     if (!pages.length) return;
     const dialog = add(document.body, 'dialog', '', {className:'ks-organize'});
@@ -123,6 +177,14 @@
     select.setAttribute('aria-label', 'Source record');
     add(select, 'option', 'Choose a Pay Code', {value:'', disabled:true, selected:true});
     pages.forEach((page,index) => add(select,'option',page.title,{value:String(index)}));
+    function labelOptions() {
+      pages.forEach((page,index) => {
+        select.options[index+1].textContent = [page.title,...marks([page])].join(' · ');
+      });
+    }
+    labelOptions();
+    document.addEventListener('ks-badges', labelOptions);
+    dialog.addEventListener('close', () => document.removeEventListener('ks-badges', labelOptions));
     const body = add(dialog,'div','');
     async function show(page) {
       const section = document.createElement('div');
@@ -148,7 +210,11 @@
 
   const presentation = document.querySelector('meta[name="ks-presentation"]');
   if (!presentation || JSON.parse(presentation.content).widgets.includes('saved')) {
-    window.KeepsakePersonal = {sources, organize};
+    window.KeepsakePersonal = {sources, organize, marks, paintBadges, refreshBadges};
+    window.addEventListener('pageshow', refreshBadges);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshBadges();
+    });
     document.addEventListener('click', event => {
       const button = event.target.closest('[data-organize]');
       if (button) organize(sources(button, button.dataset.organize, button.dataset.day),

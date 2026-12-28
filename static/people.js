@@ -16,6 +16,7 @@
     }
     if (reply.status === 400 && action === 'biography') throw Error('Enter a valid birthday in the past or today.');
     if (!reply.ok) throw Error('Person or page unavailable. Refresh and try again.');
+    if (!['list','show'].includes(action)) window.KeepsakePersonal?.refreshBadges();
     return reply.json();
   }
 

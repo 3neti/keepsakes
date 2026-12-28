@@ -29,6 +29,12 @@ async function check(browser, width) {
   await page.route('**/*', route => {
     if (route.request().url() === base + '/personal') {
       const data = route.request().postDataJSON();
+      if (data.action === 'badges') {
+        const rows = [{port:9001,path:'pay-codes/a/',favorite:true,album:true},
+          {port:9001,path:'pay-codes/b/',favorite:true,story:true}];
+        if (calls.some(c => c.action === 'save')) rows.push({port:9002,path:'item/c/',favorite:true});
+        return route.fulfill({json:rows});
+      }
       calls.push(data);
       return route.fulfill({json:{favorite:false,note:'',tags:[],version:'',...data}});
     }
@@ -51,7 +57,7 @@ async function check(browser, width) {
     if (url.pathname === '/timeline') return route.fulfill({contentType:'text/html',body:`
       <link rel="stylesheet" href="/static/photoswipe/photoswipe.css">
       <script type="module" src="/static/media.js"></script>
-      <script defer src="/static/personal.js"></script>
+      <meta charset="utf-8"><script defer src="/static/personal.js"></script>
       <main>
       <article data-kind="Stamp"><button data-organize>Organize</button>
         <div class="usage"><a href="/view/9001/pay-codes/a/#stamp">A</a></div>
@@ -137,6 +143,7 @@ async function check(browser, width) {
   assert.ok((await action.getAttribute('href')).endsWith('/item/c/'));
   assert.ok(!full.some(path => path.endsWith('hidden.jpg')));
   assert.equal(calls.length,0);
+  assert.deepEqual(await page.locator('.ks-marks span').allTextContents(),['★ Favorite 1/2','Album 1/2']);
   await page.locator('.pswp__archive button').click();
   await page.locator('.ks-organize [aria-pressed=false]').click();
   await page.locator('.ks-organize [aria-pressed=true]').waitFor();
@@ -144,12 +151,14 @@ async function check(browser, width) {
     [['read',9002,'item/c/'],['save',9002,'item/c/']]);
   await page.keyboard.press('Escape');
   await action.waitFor();
+  await page.locator('.pswp__archive button[title="★ Favorite"]').waitFor();
   assert.ok((await action.getAttribute('href')).endsWith('/item/c/'));
   await page.keyboard.press('Escape');
   await page.locator('.pswp').waitFor({state:'detached'});
   assert.equal(await first.evaluate(link => link === document.activeElement),true);
   await page.locator('[data-organize]').click();
   assert.equal(await page.locator('.ks-organize option').count(),3);
+  assert.match(await page.locator('.ks-organize option').nth(1).textContent(),/★ Favorite · Album/);
   assert.equal(calls.length,2);
   await page.locator('.ks-organize select').selectOption('1');
   await page.locator('.ks-organize [aria-pressed]').waitFor();

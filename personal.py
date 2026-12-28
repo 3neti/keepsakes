@@ -15,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 class Edit(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    action: Literal["read", "save", "list"]
+    action: Literal["read", "save", "list", "badges"]
     port: int = 0
     path: str = Field(default="", max_length=1024)
     title: str = Field(default="", max_length=300)
@@ -61,13 +61,44 @@ def database(root, data):
         yield db
 
 
+def badges(db, catalog):
+    """Return flags only. Organizer tables are created on first use."""
+    pages = {}
+
+    def flags(row):
+        source = catalog.get(row["collection"])
+        if not source:
+            return None
+        key = (source["port"], row["path"])
+        return pages.setdefault(key, dict(port=key[0], path=key[1]))
+
+    for row in db.execute("""SELECT collection, path, favorite,
+                             (note != '' OR tags != '[]') AS annotated FROM saved"""):
+        item = flags(row)
+        if item is not None:
+            item.update(favorite=bool(row["favorite"]), annotated=bool(row["annotated"]))
+
+    tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    for table, label in (("album_pages", "album"), ("person_links", "person"),
+                         ("place_pages", "place"), ("story_entries", "story")):
+        if table in tables:
+            for row in db.execute(f"SELECT DISTINCT collection, path FROM {table} WHERE collection IS NOT NULL"):
+                item = flags(row)
+                if item is not None:
+                    item[label] = True
+    return list(pages.values())
+
+
 def personal(root, cards, edit, data=None):
     root = root.resolve()
     catalog = {c["identity"]: c for c in cards}
-    if edit.action != "list":
+    if edit.action not in ("list", "badges"):
         card = next((c for c in cards if c["port"] == edit.port), None)
         key = page_key(root, card, edit.path)
     with database(root, data) as db:
+        if edit.action == "badges":
+            return badges(db, catalog)
+
         def display(row):
             item = dict(row)
             source = catalog.get(item.pop("collection"))

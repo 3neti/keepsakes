@@ -11,6 +11,7 @@
         'This place or location has changed. Refresh and try again.');
     }
     if (!response.ok) throw Error('Place or source unavailable. Refresh and try again.');
+    if (!['list','show'].includes(action)) window.KeepsakePersonal?.refreshBadges();
     return response.json();
   }
 

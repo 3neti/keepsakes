@@ -19,6 +19,7 @@
         'The album changed in another tab. Refresh and try again.');
     }
     if (!response.ok) throw Error('Album or page unavailable. Refresh and try again.');
+    if (!['list','show'].includes(action)) window.KeepsakePersonal?.refreshBadges();
     return response.json();
   }
 

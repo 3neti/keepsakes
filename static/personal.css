@@ -45,3 +45,14 @@ dialog.ks-organize {
 .ks-organize select { width:100%; margin-bottom:12px; font:inherit; padding:6px }
 .ks-organize select[hidden] { display:none }
 .ks-organize .ks-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px }
+
+body .ks-marks {
+  display:inline-flex; flex-wrap:wrap; vertical-align:middle; gap:4px;
+  max-width:100%; margin:4px 0 4px 5px; white-space:normal;
+}
+body .ks-marks > span {
+  display:inline-block; padding:3px 7px; border-radius:12px;
+  background:#e1efe9; color:#17493b; font:600 12px/1.35 system-ui;
+  letter-spacing:normal; text-transform:none; white-space:nowrap;
+}
+body .ks-marks > .ks-star { background:#fff0c2; color:#714500 }

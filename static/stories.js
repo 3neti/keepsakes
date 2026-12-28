@@ -7,6 +7,7 @@
       headers:{'Content-Type':'application/json'},body:JSON.stringify({action,...fields})});
     if (response.status===409) throw Error('The story or a linked profile changed. Refresh before saving.');
     if (!response.ok) throw Error('Check the entry and source page, then try again.');
+    if (!['list','show'].includes(action)) window.KeepsakePersonal?.refreshBadges();
     return response.json();
   }
 

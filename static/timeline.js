@@ -74,6 +74,7 @@ import {statusBadge} from './widgets.js';
       entry(list, item);
       shown++;
     }
+    window.KeepsakePersonal?.paintBadges();
     more.hidden = shown >= selected.length;
     more.textContent = 'Show ' + Math.min(pageSize, selected.length - shown) + ' more';
     byId('time-count').classList.toggle('ks-empty', !selected.length);
