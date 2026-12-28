@@ -63,6 +63,7 @@ import {statusBadge} from './widgets.js';
   }
 
   let shown = 0, selected = [], lastMonth, list;
+  window.KeepsakePersonal.timelineMatches = () => selected;
   function append(limit) {
     for (const item of selected.slice(shown, limit)) {
       const key = item.date.slice(0,7);

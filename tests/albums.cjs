@@ -72,6 +72,29 @@ async function check(browser,base,width) {
     :route.fulfill({path:path.join(root,'site/thumbs/000000000002.jpg'),contentType:'image/gif'}));
   const click=name=>page.getByRole('button',{name,exact:true}).click();
   const dialog=page.locator('dialog');
+  // More than one page of matches, with no writes to the generated records.
+  await page.route(base+'/timeline',async route=>{
+    const response=await route.fetch();
+    const events=Array.from({length:101},(_,i)=>({
+      port:9001, url:'/view/9001/item/'+i+'/', date:(i<100?'2025':'2024')+'-01-01T10:00:00',
+      title:'Sample '+i, basis:'Camera', collection:'Test'
+    }));
+    const body=(await response.text()).replace(/(<script type="application\/json" id="events">)[^<]*/,
+      (_,start)=>start+JSON.stringify(events));
+    await route.fulfill({response,body});
+  },{times:1});
+  await page.goto(base+'/timeline');
+  await click('Select records');
+  await page.locator('.ks-pick').first().click();
+  await click('Select all matching records');
+  await page.getByText('Selection unchanged (1).',{exact:false}).waitFor();
+  await page.locator('#year').selectOption('2025');
+  await click('Select all matching records');
+  assert.equal(await page.locator('.moment-card').count(),36);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth),0);
+  await click('Review selection');
+  assert.equal(await dialog.locator('li').count(),100);
+  await dialog.getByRole('button',{name:'Cancel'}).click();
   await page.goto(base+'/timeline');
   const personalization = page.locator('#personalization:enabled');
   const moments = page.locator('.moment-card');
@@ -88,8 +111,13 @@ async function check(browser,base,width) {
   assert.equal(await moments.count(),2);
   assert.equal(await personalization.inputValue(),'');
   await click('Select records');
-  await page.locator('.ks-pick').first().click();
-  await page.locator('.ks-pick').last().click();
+  await personalization.selectOption('favorite');
+  await click('Select all matching records');
+  assert.equal(await page.locator('.ks-pick[aria-pressed=true]').count(),1);
+  await personalization.selectOption('');
+  await click('Select all matching records');
+  await click('Select all matching records');
+  assert.equal(await page.locator('.ks-pick[aria-pressed=true]').count(),2);
   await personalization.selectOption('favorite');
   await click('Review selection');
   assert.equal(await dialog.locator('li').count(),2);

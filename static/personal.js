@@ -171,6 +171,7 @@
     bar.className = 'ks-row ks-bulk';
     filters.after(bar);
     const summary = add(bar,'span','',{role:'status'});
+    const all = add(bar,'button','Select all matching records',{type:'button'});
     const review = add(bar,'button','Review selection');
     const cancel = add(bar,'button','Cancel');
     const notice = document.createElement('p');
@@ -178,6 +179,47 @@
     notice.className = 'ks-bulk-result';
     bar.after(notice);
     let active = false;
+
+    function nodePages(node) {
+      const pages = sources(node,node.dataset.organize);
+      const description = node.getAttribute('aria-label')?.replace(/^Organize /,'');
+      if (description && pages.length === 1) pages[0].title = description.slice(0,300);
+      return pages;
+    }
+
+    function* matchingPages() {
+      // The timeline renders only the first few matches until Show more.
+      if (window.KeepsakePersonal.timelineMatches) {
+        for (const item of window.KeepsakePersonal.timelineMatches()) {
+          const page = record(item.url);
+          if (!page) continue;
+          page.title = [item.title,item.date.slice(0,10)].filter(Boolean).join(' · ').slice(0,300) || page.title;
+          yield page;
+        }
+        return;
+      }
+      for (const node of document.querySelectorAll('[data-organize]')) {
+        // Selection mode hides the button itself. Closed profiles still count.
+        if (!node.parentElement.closest('[hidden]')) yield* nodePages(node);
+      }
+    }
+
+    all.onclick = () => {
+      const matches = new Map();
+      for (const page of matchingPages()) matches.set(statusKey(page),page);
+      if (!matches.size) {
+        summary.textContent = 'No matches. ' + selected.size + ' of 100 selected.';
+        return;
+      }
+      const additions = [...matches].filter(([key]) => !selected.has(key));
+      if (selected.size + additions.length > 100) {
+        summary.textContent = matches.size + ' matching records. Adding them would exceed 100. ' +
+          'Narrow the filters. Selection unchanged (' + selected.size + ').';
+        return;
+      }
+      for (const [key,page] of additions) selected.set(key,page);
+      sync();
+    };
 
     function sync() {
       bar.hidden = !active;
@@ -192,9 +234,7 @@
           node.hidden = false;
           continue;
         }
-        const pages = sources(node,node.dataset.organize);
-        const description = node.getAttribute('aria-label')?.replace(/^Organize /,'');
-        if (description && pages.length === 1) pages[0].title = description.slice(0,300);
+        const pages = nodePages(node);
         const count = pages.filter(page => selected.has(statusKey(page))).length;
         if (!pick) {
           pick = document.createElement('button');
@@ -205,7 +245,7 @@
         node.hidden = true;
         pick.disabled = !pages.length;
         pick.textContent = pages.length > 1 ? 'Choose Pay Codes (' + count + ')' : count ? '✓ Selected' : 'Select';
-        pick.setAttribute('aria-label', [pick.textContent, description || node.dataset.title ||
+        pick.setAttribute('aria-label', [pick.textContent, node.getAttribute('aria-label')?.replace(/^Organize /,'') || node.dataset.title ||
           node.closest('article')?.querySelector('h2')?.textContent].filter(Boolean).join(' '));
         pick.setAttribute('aria-pressed', count && count !== pages.length ? 'mixed' : String(!!count));
         pick.onclick = () => {

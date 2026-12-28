@@ -46,7 +46,7 @@ function filter() {
   const unlinked = document.getElementById('unlinked');
   if (unlinked) {
     const remaining = matchingRows(unlinked).length;
-    unlinked.hidden = !remaining;
+    unlinked.hidden = !remaining || !!input.value.trim() || !!coverage.value;
     unlinked.querySelector('summary').textContent =
       'Without a matched mobile (' + remaining + ') · excluded from totals';
   }
