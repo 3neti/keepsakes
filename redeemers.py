@@ -38,6 +38,16 @@ def summary(rows):
                 start=dates[0] if dates else "", end=dates[-1] if dates else "")
 
 
+def ledger(data):
+    rows = [dict(row, mask=p["mask"], person=str(i))
+            for i, p in enumerate(data["profiles"], 1) for row in p["rows"]]
+    rows.extend(dict(row, mask="Unmatched", person="none") for row in data["unlinked"])
+    rows.sort(key=lambda row: row["date"], reverse=True)
+    return dict(rows=rows, totals=summary(rows), labels=sorted({r["label"] for r in rows}),
+                statuses=sorted({r["status"] for r in rows}),
+                numbers=sorted({(r["mask"], r["person"]) for r in rows if r["person"] != "none"}))
+
+
 def build(testing, payout, folders):
     groups = defaultdict(list)
     unlinked, seen = [], set()
@@ -54,6 +64,13 @@ def build(testing, payout, folders):
         if not all(fingerprints) or seen & fingerprints:
             raise ValueError("Overlapping or missing Pay Code fingerprints require review")
         seen.update(fingerprints)
+        evidence = defaultdict(set)
+        for item in read("claim-evidence"):
+            match = re.fullmatch(r"snapshot/evidence/(pay-code-[0-9]+)/(claim-[0-9]+)/(selfie|signature|location)[.](jpg|png|webp)",
+                                 item["archive_path"])
+            if not match or match[3] != item["requirement"]:
+                raise ValueError("Unrecognized claim evidence")
+            evidence[match[1], match[2]].add(match[3])
         refs = set()
         for r in read("redemptions"):
             ref, person = r["reference"], r["redeemer"]
@@ -67,6 +84,8 @@ def build(testing, payout, folders):
                     raise ValueError("Incomplete successful claim")
             event = next(timeline.claims([r]))
             row = dict(date=event["date"].replace("T", " "), basis=event["basis"], status=r["status"],
+                       evidence=sorted(evidence.pop((r["voucher"], ref), set())),
+                       voucher=r["voucher"], code_url=base+"pay-codes/"+r["voucher"]+"/",
                        label=label, port=card["port"], claim=ref, url=base+event["path"], amount=amount)
             number = contacts.get(person)
             if number and re.fullmatch("redeemer-[0-9]+", person):
@@ -74,6 +93,9 @@ def build(testing, payout, folders):
                 groups[number].append(row)
             else:
                 unlinked.append(row)
+
+        if evidence:
+            raise ValueError("Evidence outside claim inventory")
 
     profiles = []
     for number, rows in groups.items():

@@ -357,14 +357,20 @@ async def album_page():
     return templates.get_template("albums.html").render()
 
 
+@app.get("/redemptions", response_class=HTMLResponse)
 @app.get("/redeemers", response_class=HTMLResponse)
-async def unified_redeemers():
+async def unified_redeemers(request: Request):
     if not settings.herd:
         return Response(status_code=404)
     cards = read_catalog(CATALOG, counts=False)
     data = redeemers.directory(CATALOG.parent, cards)
     if not data:
         return Response(status_code=404)
+    if request.url.path == "/redemptions":
+        ledger = redeemers.ledger(data)
+        if any("evidence" not in row for row in ledger["rows"]):
+            return PlainTextResponse("Rebuild the unified index with redeemers.py to include evidence.", status_code=503)
+        return templates.get_template("redemptions.html").render(**ledger)
     return templates.get_template("redeemers.html").render(**data)
 
 

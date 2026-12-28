@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unified Redemptions · {{ app_name }}</title>
+<link rel="stylesheet" href="/static/library.css">
+<script defer src="/static/redemptions.js"></script>
+{% if cloud %}<script defer src="/static/session.js"></script>{% endif %}
+</head>
+<body class="unified">
+<header><div class="wrap bar"><a href="/" class="brand">{{ app_name }}</a><a href="/redeemers">Redeemers</a><a href="/timeline">Timeline</a></div></header>
+<main class="wrap claims">
+  <p class="eyebrow">X-Change Testing &amp; X-PayOut</p>
+  <h1>Unified Redemptions</h1>
+  <p>Newest first by completion or, when missing, attempt time in Manila. Both dates are inclusive. Totals count only recorded successes, including those without a matched mobile.</p>
+  <div class="lookup">
+    <label>From<input type="date" id="start"></label>
+    <label>Through<input type="date" id="end"></label>
+    <label>Source<select id="source">
+      <option value="">All sources</option>
+      {% for label in labels %}<option>{{ label }}</option>{% endfor %}
+    </select></label>
+    <label>Status<select id="status">
+      <option value="">All statuses</option>
+      {% for status in statuses %}<option value="{{ status }}">{{ status|replace('_',' ')|capitalize }}</option>{% endfor %}
+    </select></label>
+    <label>Redeemer<select id="person">
+      <option value="">All attempts</option><option value="linked">Matched mobiles</option><option value="none">Unmatched</option>
+      {% for mask, key in numbers %}<option value="{{ key }}">{{ mask }} · #{{ key }}</option>{% endfor %}
+    </select></label>
+    <label>Claim evidence<select id="evidence">
+      <option value="">Any availability</option><option value="yes">With images</option><option value="no">No archived images</option>
+      <option value="selfie">Selfie</option><option value="signature">Signature</option><option value="location">Location map</option>
+    </select></label>
+    <button id="reset" type="button">Clear filters</button>
+  </div>
+  <section class="ledger" aria-live="polite">
+    <div><b id="count">{{ totals.count }}</b>Attempts</div>
+    <div><b id="paid">{{ totals.successes }}</b>Successful</div>
+    <div>Recorded disbursements<b id="total">{{ totals.total }}</b><span id="span">{{ totals.start }} to {{ totals.end }}</span></div>
+  </section>
+  <p id="empty" role="status" hidden></p>
+  <ol>
+    {% for r in rows %}
+    <li data-source="{{ r.label }}" data-status="{{ r.status }}" data-day="{{ r.date[:10] }}"
+        data-person="{{ r.person }}" data-evidence="{{ r.evidence|join(' ') }}" data-minor="{{ r.amount if r.amount is not none else '' }}">
+      <span>{{ r.date }}<small>{{ r.basis }} · Manila</small></span>
+      <span>{{ r.label }}<small><a href="{{ r.code_url }}">{{ r.voucher }} ↗</a></small></span>
+      <span>{% if r.profile %}<a href="{{ r.profile }}">{{ r.mask }} ↗</a>{% else %}Unmatched{% endif %}<small>{{ r.status|replace('_',' ')|capitalize }}</small></span>
+      <span><a href="{{ r.url }}">{{ r.claim }} ↗</a><small>{{ r.evidence|join(' · ')|replace('location','map') or 'No archived images' }}</small></span>
+      <strong>{{ '₱{:,.2f}'.format(r.amount / 100) if r.amount is not none else '—' }}</strong>
+    </li>
+    {% endfor %}
+  </ol>
+</main>
+</body></html>

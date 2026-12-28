@@ -240,14 +240,24 @@ class UnifiedTests(unittest.TestCase):
                 def write(name, data):
                     (folder/(name+".json")).write_text(json.dumps(data))
                 write("redeemer-contacts", dict(records=[dict(reference="redeemer-1", mobile=number)]))
-                write("pay-codes", dict(pay_codes=[dict(reference="code", code_fingerprint=str(i))]))
-                row = dict(reference="claim-1", voucher="code", redeemer="redeemer-1", status="succeeded",
+                write("pay-codes", dict(pay_codes=[dict(reference="pay-code-1", code_fingerprint=str(i))]))
+                row = dict(reference="claim-1", voucher="pay-code-1", redeemer="redeemer-1", status="succeeded",
                            currency="PHP", completed_at="2026-08-01T20:00:00Z", disbursed_amount_minor=125)
+                image = dict(archive_path="snapshot/evidence/pay-code-1/claim-3/selfie.jpg", requirement="selfie")
+                write("claim-evidence", dict(records=[image] if i == 2 else []))
                 write("redemptions", dict(records=[row, dict(row, reference="claim-2", redeemer=None),
                                                    dict(row, reference="claim-3", status="execution_failed")]))
             cards = [dict(port=i, identity=str(i), timeline={}, url=f"/view/{i}/") for i in [1, 2]]
             data = redeemers.build(*cards, folders)
             self.assertEqual((len(data["profiles"]), data["shared"], len(data["unlinked"])), (2, 1, 3))
+            ledger = redeemers.ledger(data)
+            self.assertEqual(ledger["totals"]["total"], "₱7.50")
+            self.assertEqual(len(ledger["numbers"]), 2)
+            self.assertEqual(len(ledger["rows"]), 9)
+            with_images = [row for row in ledger["rows"] if row["evidence"]]
+            self.assertEqual(len(with_images), 1)
+            self.assertEqual(with_images[0]["url"], "/view/2/commercial/redemptions/claim-3/")
+            self.assertIsNone(with_images[0]["amount"])
             self.assertEqual(data["linked"]["total"], "₱3.75")
             self.assertEqual(data["linked"]["start"], "2026-08-02")
             self.assertNotIn("09171234567", json.dumps(data))

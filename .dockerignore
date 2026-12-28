@@ -65,3 +65,5 @@
 !/redeemers.py
 !/templates/redeemers.html
 !/static/redeemers.js
+!/templates/redemptions.html
+!/static/redemptions.js
