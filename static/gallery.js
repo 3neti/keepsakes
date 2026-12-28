@@ -18,7 +18,11 @@ function entry(img) {
   const tile = img.closest('a.tile');
   const figure = img.closest('figure');
   let source, detail, label;
-  if (tile) {
+  if (link?.matches('.rx-stamp')) {
+    source = link.href;
+    detail = link.dataset.code;
+    label = 'View Pay Code';
+  } else if (tile) {
     if (tile.classList.contains('videos')) return;
     const id = local(tile.href)?.pathname.match(/\/item\/([a-f0-9]{12})\/$/)?.[1];
     if (!id) return;
@@ -45,7 +49,16 @@ function entry(img) {
 function openGallery(items, selected) {
   const opener = selected.link || selected.img;
   opener.focus({preventScroll: true});
-  const slides = items.filter(item => item === selected || item.img.getClientRects().length);
+  const stamp = selected.link?.matches('.rx-stamp');
+  const seen = new Set([selected.src]);
+  const slides = items.filter(item => {
+    if (item === selected) return true;
+    if (!item.img.getClientRects().length || !!item.link?.matches('.rx-stamp') !== !!stamp) return false;
+    if (!stamp) return true;
+    if (seen.has(item.src)) return false;
+    seen.add(item.src);
+    return true;
+  });
   const viewer = new PhotoSwipe({
     dataSource: slides, index: slides.indexOf(selected), loop: false,
     preload: [0, 0], bgOpacity: 0.96, showHideAnimationType: 'none',

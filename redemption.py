@@ -9,6 +9,7 @@ from urllib.parse import urljoin, urlsplit
 
 import timeline
 import periods
+import stamps
 
 
 def summarize(folder):
@@ -162,7 +163,7 @@ def publish_riders(root, card, summaries):
 
 
 def page_riders(root, card, path, content):
-    if not re.fullmatch(r"(?:(?:primary|commercial)/)?(?:redeemers|issuers|pay-codes|redemptions)/.*", path):
+    if not re.fullmatch(r"(?:(?:primary|commercial)/)?(?:redeemers|issuers|pay-codes|redemptions|stamps)/.*", path):
         return {}
     try:
         data = json.loads(rider_index(root, card).read_text())
@@ -171,7 +172,14 @@ def page_riders(root, card, path, content):
         targets = {path.removesuffix("index.html")}
         for href in re.findall(rb'<a [^>]*href="([./a-z0-9-]+/)"', content):
             targets.add(urljoin("/" + path, href.decode()).lstrip("/"))
-        return {key: data["records"][key] for key in targets if key in data["records"]}
+        records = {key: data["records"][key] for key in targets if key in data["records"]}
+        supplement = stamps.load(root, card)
+        if supplement:
+            for key, record in records.items():
+                digest = supplement["links"].get(key)
+                if digest and digest in supplement["media"]:
+                    record["stampImage"] = digest
+        return records
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return {}
 

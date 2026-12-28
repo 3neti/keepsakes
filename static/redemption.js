@@ -85,6 +85,19 @@
     const key = anchor.pathname.slice(root.length);
     if (Object.hasOwn(riders, key)) return key;
   }
+  function originalStamp(parent, code) {
+    const data = riders[code];
+    if (!data || !/^[a-f0-9]{64}$/.test(data.stampImage)) return false;
+    const path = root + 'stamp-images/' + data.stampImage + '/';
+    const button = link(parent, '', path + 'original.png', 'rx-art rx-stamp');
+    button.dataset.code = root + code + '#stamp';
+    const img = add(button, 'img');
+    img.alt = (data.design || 'Stamp') + (data.version ? ' · v' + data.version : '') +
+      ' · ' + code.split('/').at(-2);
+    img.loading = 'lazy';
+    img.src = path + 'preview.png';
+    return true;
+  }
   function riderCells(row, code, stampIndex) {
     const data = riders[code] || {};
     const ref = code.split('/').at(-2);
@@ -113,9 +126,11 @@
       tile.title = 'View the archived destination on this Pay Code';
     } else destination.textContent = '—';
     const stamp = stampIndex < 0 ? add(row, 'td') : row.cells[stampIndex];
-    if (data.design || data.stamps) {
+    if (data.design || data.stamps || data.stampImage) {
       stamp.replaceChildren();
-      if (!artwork(stamp, 'stamps', 'Stamp')) {
+      if (originalStamp(stamp, code)) {
+        if (data.design) add(stamp, 'small', data.design, 'rx-stamp-name');
+      } else if (!artwork(stamp, 'stamps', 'Stamp')) {
         const tile = link(stamp, '', root + code + '#stamp', 'rx-design');
         add(tile, 'small', data.version ? 'Design · v' + data.version : 'Design');
         add(tile, 'span', data.design);
@@ -160,9 +175,54 @@
   if (Object.keys(riders).length) {
     for (const table of article.querySelectorAll('table')) enrich(table);
   }
+  if (parts[0] === 'stamps' && paired) {
+    const seen = new Set();
+    const grid = article.querySelector('.rx-rider') && add(article, 'div', '', 'rx-stamp-grid');
+    for (const h of article.querySelectorAll('h2')) {
+      const code = localCode(h.querySelector('a'));
+      if (!code) continue;
+      const row = h.closest('.rx-rider');
+      if (grid && row) grid.append(row);
+      const digest = riders[code].stampImage;
+      const note = h.nextElementSibling?.nextElementSibling;
+      if (!digest) {
+        if (note?.textContent.includes('not requested')) note.textContent = 'Original image unavailable';
+        continue;
+      }
+      if (seen.has(digest)) {
+        if (note) note.textContent = 'Shared stamp · see Pay Code';
+        continue;
+      }
+      seen.add(digest);
+      const slot = document.createElement('div');
+      if (originalStamp(slot, code)) {
+        h.after(slot);
+        if (row) row.dataset.design = (riders[code].design || 'Unspecified') +
+          (riders[code].version ? ' · v' + riders[code].version : '');
+        if (note?.textContent.includes('not requested')) note.remove();
+      }
+    }
+    if (grid && seen.size) {
+      const intro = document.createElement('p');
+      intro.className = 'rx-stamp-count';
+      intro.textContent = seen.size + ' distinct original stamps · Select a thumbnail to enlarge it. Other entries have design details only.';
+      grid.before(intro);
+    }
+  }
   const detail = /^(claim|pay-code|redeemer)-[0-9]+$/.test(parts[1] || '');
   if (detail) {
     document.body.classList.add('rx-detail');
+    const stampHeading = article.querySelector('#stamp');
+    if (stampHeading) {
+      const code = parts[0] === 'pay-codes' ? source + '/' + parts.slice(0,2).join('/') + '/' :
+        localCode(article.querySelector('a[href*="/pay-codes/"]'));
+      const slot = document.createElement('div');
+      if (originalStamp(slot, code)) {
+        const old = stampHeading.nextElementSibling;
+        if (old?.textContent.includes('not requested')) old.remove();
+        stampHeading.after(slot);
+      }
+    }
     const nav = document.createElement('nav');
     nav.className = 'rx-record-links';
     nav.setAttribute('aria-label', 'Related records');
@@ -211,6 +271,19 @@
     field.hidden = report || !items.length;
     field.autocomplete = 'off';
     field.spellcheck = false;
+    let design;
+    if (parts[0] === 'stamps' && items.some(item => item.dataset.design)) {
+      design = add(filters, 'select');
+      design.setAttribute('aria-label', 'Stamp design and version');
+      add(design, 'option', 'All stamp entries').value = '';
+      add(design, 'option', 'Original images only').value = 'original';
+      add(design, 'option', 'Design details only').value = 'missing';
+      const versions = [...new Set(items.map(item => item.dataset.design).filter(Boolean))];
+      for (const version of versions.sort((a,b) => a.localeCompare(b, 'en', {numeric:true}))) {
+        add(design, 'option', version).value = version;
+      }
+      if ([...design.options].some(option => option.value === prior.design)) design.value = prior.design;
+    }
     const count = add(filters, 'output');
     count.setAttribute('aria-live', 'polite');
     let selected = Object.hasOwn(sources, prior.source) ? prior.source : '';
@@ -219,7 +292,10 @@
       const words = normalize(field.value).split(' ');
       let visible = 0;
       items.forEach((item, i) => {
-        item.hidden = Boolean(selected && item.dataset.origin !== selected) ||
+        const version = item.dataset.design;
+        const mode = design?.value;
+        const matches = !mode || (mode === 'original' && version) || (mode === 'missing' && !version) || mode === version;
+        item.hidden = !matches || Boolean(selected && item.dataset.origin !== selected) ||
           !words.every(word => searchable[i].includes(word));
         if (!item.hidden) visible++;
       });
@@ -234,10 +310,14 @@
       button.value = key;
       button.onclick = () => { selected = key; update(); };
     }
+    function saveFilters() {
+      remember({source:selected, query:field.value, design:design?.value});
+    }
+    if (design) design.onchange = () => { update(); saveFilters(); };
     filters.addEventListener('click', event => {
-      if (event.target.closest('button')) remember({source:selected, query:field.value});
+      if (event.target.closest('button')) saveFilters();
     });
-    field.oninput = () => { update(); remember({source:selected, query:field.value}); };
+    field.oninput = () => { update(); saveFilters(); };
     update();
   }
   if (!summary) {

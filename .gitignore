@@ -105,3 +105,5 @@
 !/directories.py
 !/periods.py
 !/static/periods.js
+!/stamps.py
+!/tests/test_stamps.py

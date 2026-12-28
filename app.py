@@ -32,6 +32,7 @@ from library_search import LibrarySearch
 import timeline
 import redemption
 import periods
+import stamps
 
 search_index = LibrarySearch()
 atexit.register(search_index.close)
@@ -449,6 +450,12 @@ async def view(port: int, path: str, request: Request):
             if port not in collections:
                 return Response(status_code=404)
             collection = collections[port]
+        if path.startswith("stamp-images/"):
+            body = await asyncio.to_thread(stamps.image_bytes, CATALOG.parent, cards[port], path)
+            if body is None:
+                return Response(status_code=404)
+            return Response(body if request.method == "GET" else b"", media_type="image/png",
+                            headers={"Content-Length": str(len(body)), "Content-Security-Policy": VIEW_POLICY})
         combined = redemption.combined_page(CATALOG.parent, cards[port], path)
         if combined is not None:
             body = render_page(combined)
