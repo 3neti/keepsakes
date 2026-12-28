@@ -31,6 +31,7 @@ from settings import Settings, environment
 from library_search import LibrarySearch
 import timeline
 import redemption
+import redeemers
 import periods
 import stamps
 
@@ -274,7 +275,8 @@ async def library():
     day, counts = await asyncio.gather(
         asyncio.to_thread(on_this_day, cards, datetime.now(ZoneInfo("Asia/Manila")).date()),
         asyncio.to_thread(library_counts, settings.data))
-    return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day, counts=counts)
+    return templates.get_template("library.html").render(cards=cards, live=sum(statuses), day=day, counts=counts,
+                                                        unified=settings.herd and bool(redeemers.directory(CATALOG.parent, cards)))
 
 
 @app.get("/map", response_class=HTMLResponse)
@@ -355,6 +357,17 @@ async def album_page():
     return templates.get_template("albums.html").render()
 
 
+@app.get("/redeemers", response_class=HTMLResponse)
+async def unified_redeemers():
+    if not settings.herd:
+        return Response(status_code=404)
+    cards = read_catalog(CATALOG, counts=False)
+    data = redeemers.directory(CATALOG.parent, cards)
+    if not data:
+        return Response(status_code=404)
+    return templates.get_template("redeemers.html").render(**data)
+
+
 @app.get("/people", response_class=HTMLResponse)
 async def people_page():
     try:
@@ -364,7 +377,7 @@ async def people_page():
     sources = [(card["title"], label, card["url"] + slug + "/")
                for card in cards for label, slug in card["links"].items()
                if slug in {"people", "redeemers", "issuers"}]
-    return templates.get_template("people.html").render(sources=sources)
+    return templates.get_template("people.html").render(sources=sources, unified=settings.herd and bool(redeemers.directory(CATALOG.parent, cards)))
 
 
 @app.get("/places", response_class=HTMLResponse)

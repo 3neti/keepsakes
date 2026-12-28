@@ -107,3 +107,7 @@
 !/static/periods.js
 !/stamps.py
 !/tests/test_stamps.py
+
+!/redeemers.py
+!/templates/redeemers.html
+!/static/redeemers.js

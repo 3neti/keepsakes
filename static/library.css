@@ -122,3 +122,28 @@ dialog a{padding:12px 0;border-top:1px solid var(--line)}
 .calendar nav [aria-current] { background:var(--green); color:white }
 .calendar #selected { scroll-margin-top:20px }
 @media(max-width:760px) { .months { grid-template-columns:repeat(6,minmax(0,1fr)) } .dates,.months { gap:3px } }
+
+.unified main { margin:52px auto 80px; max-width:1000px }
+.unified .bar,.unified .lookup,.unified nav,.ledger { display:flex; align-items:center; flex-wrap:wrap; gap:14px; height:auto; padding:16px 0 }
+.unified .brand { margin-right:auto }
+.ledger { background:#214e40; color:#fffaf0; border-radius:18px; justify-content:space-between; padding:24px; margin:26px 0 10px; font-size:14px }
+.ledger b { display:block; font:32px var(--serif); margin-bottom:6px }
+.unified .lookup :is(input,select) { background:white; border:1px solid #adbcb2; color:var(--ink); border-radius:10px; padding:10px; font:inherit }
+.unified .lookup input:focus { outline:2px solid var(--green) }
+.unified details { border:1px solid var(--line); background:#fffefa; border-radius:12px; padding:0 18px; margin:10px 0 }
+.unified summary,.unified li { display:grid; grid-template-columns:1fr 1fr 1fr auto; align-items:center; gap:12px; padding:18px 0; color:var(--green) }
+.unified summary { cursor:pointer }
+.unified summary::after { content:'+'; font-size:22px }
+.unified details[open] summary::after { content:'−' }
+.unified small { display:block; color:var(--muted) }
+.unified ol { margin:0; padding:0 }
+.unified li,.unified nav { font-size:14px; border-top:1px solid var(--line) }
+.unified nav a { border-radius:8px; background:#ecf1e9; padding:8px }
+@media(max-width:700px) {
+  .unified h1 { font-size:38px }
+  .unified summary { grid-template-columns:1fr auto }
+  .unified summary span { grid-column:1 }
+  .unified summary::after { grid-column:2; grid-row:1 }
+  .unified li { grid-template-columns:repeat(2,minmax(0,1fr)); overflow-wrap:anywhere }
+  .unified .lookup input { min-width:140px }
+}

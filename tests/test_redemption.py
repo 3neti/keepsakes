@@ -226,3 +226,30 @@ class PeriodTests(unittest.TestCase):
             self.assertEqual(periods.lookup(root, card, "commercial/redeemers/redeemer-000001/")["total"]["text"],
                              "on 13 Nov 2026")
             self.assertIsNone(periods.lookup(root, dict(card, identity="other"), "summary/"))
+
+
+class UnifiedTests(unittest.TestCase):
+    def test_normalized_numbers_join_but_mask_collisions_and_missing_numbers_stay_separate(self):
+        import redeemers
+        with tempfile.TemporaryDirectory() as tmp:
+            folders = []
+            for i, number in enumerate(["09171234567", "+63 917 123 4567", "639179994567"]):
+                folder = Path(tmp)/str(i)
+                folders.append(folder)
+                folder.mkdir()
+                def write(name, data):
+                    (folder/(name+".json")).write_text(json.dumps(data))
+                write("redeemer-contacts", dict(records=[dict(reference="redeemer-1", mobile=number)]))
+                write("pay-codes", dict(pay_codes=[dict(reference="code", code_fingerprint=str(i))]))
+                row = dict(reference="claim-1", voucher="code", redeemer="redeemer-1", status="succeeded",
+                           currency="PHP", completed_at="2026-08-01T20:00:00Z", disbursed_amount_minor=125)
+                write("redemptions", dict(records=[row, dict(row, reference="claim-2", redeemer=None),
+                                                   dict(row, reference="claim-3", status="execution_failed")]))
+            cards = [dict(port=i, identity=str(i), timeline={}, url=f"/view/{i}/") for i in [1, 2]]
+            data = redeemers.build(*cards, folders)
+            self.assertEqual((len(data["profiles"]), data["shared"], len(data["unlinked"])), (2, 1, 3))
+            self.assertEqual(data["linked"]["total"], "₱3.75")
+            self.assertEqual(data["linked"]["start"], "2026-08-02")
+            self.assertNotIn("09171234567", json.dumps(data))
+            with self.assertRaises(ValueError):
+                redeemers.build(*cards, [folders[0], folders[0], folders[2]])

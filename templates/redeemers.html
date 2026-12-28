@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Unified Redeemers · {{ app_name }}</title>
+<link rel="stylesheet" href="/static/library.css">
+<script defer src="/static/redeemers.js"></script>
+{% if cloud %}<script defer src="/static/session.js"></script>{% endif %}
+</head>
+<body class="unified">
+<header><div class="wrap bar"><a href="/" class="brand">{{ app_name }}</a><a href="/people">People</a><a href="/timeline">Timeline</a></div></header>
+{% macro history(rows) %}
+<ol>
+{% for row in rows %}
+  <li><span>{{ row.date }}<small>{{ row.basis }} · Manila</small></span>
+    <a href="{{ row.url }}">{{ row.label }}<small>{{ row.claim }} ↗</small></a>
+    <span>{{ row.status|replace('_',' ')|capitalize }}</span>
+    <strong>{{ '₱{:,.2f}'.format(row.amount / 100) if row.amount is not none else '—' }}</strong></li>
+{% endfor %}
+</ol>
+{% endmacro %}
+<main class="wrap">
+  <p class="eyebrow">X-Change Testing &amp; X-PayOut</p>
+  <h1>Unified Redeemers</h1>
+  <p>Matched by mobile number. A shared or reassigned number may represent different people.</p>
+  <section class="ledger">
+    <div><b>{{ profiles|length }}</b> mobile numbers</div>
+    <div><b>{{ shared }}</b> in both archives</div>
+    <div><b>{{ linked.total }}</b>{{ linked.successes }} linked successes · {{ linked.start }} to {{ linked.end }}</div>
+  </section>
+  <div class="lookup">
+    <input type="search" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="Last four digits" aria-label="Last four digits">
+    <select aria-label="Archive coverage"><option value="">All numbers</option><option value="both">Both archives</option><option value="single">One archive only</option></select>
+    <span role="status">{{ profiles|length }} numbers</span>
+  </div>
+  {% for p in profiles %}
+  <details data-coverage="{{ 'both' if p.shared else 'single' }}" data-suffix="{{ p.mask[-4:] }}">
+    <summary><strong>{{ p.mask }}</strong>
+      <span>{{ 'Both archives' if p.shared else p.rows[0].label }}<small>{{ p.count }} attempt{{ 's' if p.count != 1 else '' }} · {{ p.successes }} successful</small></span>
+      <span>{% if p.successes %}{{ p.total }}<small>{{ p.start }} to {{ p.end }}</small>{% else %}No successful amount{% endif %}</span>
+    </summary>
+    <nav aria-label="Original profiles">{% for url, label in p.links.items() %}<a href="{{ url }}">{{ label }} · {{ url.split('/')[-2] }} ↗</a>{% endfor %}</nav>
+    {{ history(p.rows) }}
+  </details>
+  {% endfor %}
+  {% if unlinked %}
+  <details><summary>Without a matched mobile ({{ unlinked|length }}) · excluded from totals</summary>{{ history(unlinked) }}</details>
+  {% endif %}
+</main>
+</body></html>

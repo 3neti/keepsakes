@@ -61,3 +61,7 @@
 !periods.py
 !static/periods.js
 !stamps.py
+
+!/redeemers.py
+!/templates/redeemers.html
+!/static/redeemers.js
