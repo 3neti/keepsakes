@@ -98,7 +98,13 @@ async function check(browser,base,width) {
   assert.equal(await dialog.locator('.ks-preview').first().textContent(),'No preview');
   assert.equal(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
   await dialog.getByRole('button',{name:'Cancel'}).click();
+  await click('Clear tray');
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('ks-selection')),null);
+  await page.evaluate(()=>sessionStorage.setItem('ks-selection',JSON.stringify({
+    scope:'expired',pages:[{port:9001,path:'item/000000000001/',title:'Expired'}]
+  })));
   await page.goto(base+'/timeline');
+  assert.equal(await page.evaluate(()=>sessionStorage.getItem('ks-selection')),null);
   const personalization = page.locator('#personalization:enabled');
   const moments = page.locator('.moment-card');
   await personalization.selectOption('favorite');
@@ -121,6 +127,28 @@ async function check(browser,base,width) {
   await click('Select all matching records');
   await click('Select all matching records');
   assert.equal(await page.locator('.ks-pick[aria-pressed=true]').count(),2);
+  await page.goto(base+'/');
+  await page.reload();
+  await click('Review selection');
+  await dialog.getByText('2 selected · 0 hidden by filters · 2 from other views').waitFor();
+  assert.equal(await dialog.locator('li').count(),2);
+  await dialog.getByRole('button',{name:'Cancel'}).click();
+  await page.goto(base+'/saved');
+  await click('Review selection');
+  await dialog.getByLabel('Bulk action').selectOption('album');
+  await dialog.getByLabel('New album name').fill('Mixed tray');
+  await click('Apply to selection');
+  await page.getByText('2 of 2 updated.',{exact:false}).waitFor();
+  await page.goto(base+'/albums');
+  await page.getByText('Mixed tray',{exact:true}).click();
+  await page.locator('#album-grid section').nth(1).waitFor();
+  assert.deepEqual((await page.locator('#album-grid small').allTextContents()).sort(),['Collection 1','Collection 2']);
+  await click('Delete album');
+  await dialog.getByRole('button',{name:'Delete album'}).click();
+  await page.getByRole('button',{name:'New album'}).waitFor();
+  await page.goto(base+'/timeline');
+  await click('Select records');
+  await click('Select all matching records');
   await personalization.selectOption('favorite');
   await click('Review selection');
   assert.equal(await dialog.locator('li').count(),2);

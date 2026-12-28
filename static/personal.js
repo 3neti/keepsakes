@@ -166,19 +166,69 @@
 
   function bulkSelection() {
     const selected = new Map();
-    const start = add(filters,'button','Select records',{type:'button'});
+    const shell = document.getElementById('ks-shell');
+    const scope = shell?.dataset.trayScope;
+    const storageKey = 'ks-selection';
+    const start = filters && add(filters,'button','Select records',{type:'button'});
     const bar = document.createElement('div');
     bar.className = 'ks-row ks-bulk';
-    filters.after(bar);
+    (filters || shell).after(bar);
+    bar.setAttribute('role','region');
+    bar.setAttribute('aria-label','Selection tray');
+    add(bar,'strong','Selection tray');
     const summary = add(bar,'span','',{role:'status'});
     const all = add(bar,'button','Select all matching records',{type:'button'});
+    all.hidden = !filters;
     const review = add(bar,'button','Review selection');
-    const cancel = add(bar,'button','Cancel');
+    const cancel = add(bar,'button','Clear tray');
     const notice = document.createElement('p');
     notice.setAttribute('role','status');
     notice.className = 'ks-bulk-result';
     bar.after(notice);
     let active = false;
+    let recordButton, currentPage;
+
+    function storeTray() {
+      if (!scope) return;
+      try {
+        if (!selected.size) sessionStorage.removeItem(storageKey);
+        else {
+          const pages = [...selected.values()].map(({port,path,title,thumb,view}) =>
+            ({port,path,title,thumb,view}));
+          sessionStorage.setItem(storageKey,JSON.stringify({scope,pages}));
+        }
+      } catch {
+        notice.textContent = 'Tab storage unavailable. Selections may be lost on navigation.';
+      }
+    }
+
+    function restoreTray() {
+      if (!scope) return;
+      selected.clear();
+      try {
+        const tray = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
+        if (tray && tray.scope === scope && Array.isArray(tray.pages) && tray.pages.length <= 100) {
+          for (const item of tray.pages) {
+            if (!item || !Number.isInteger(item.port) || typeof item.path !== 'string' ||
+                typeof item.title !== 'string' || item.path.length > 1024 || item.title.length > 300) continue;
+            const page = record('/view/' + item.port + '/' + item.path);
+            if (!page || page.path !== item.path || page.port !== item.port) continue;
+            page.title = item.title;
+            page.view = item.view;
+            if (typeof item.thumb === 'string') page.thumb = item.thumb;
+            selected.set(statusKey(page),page);
+          }
+        } else if (tray) sessionStorage.removeItem(storageKey);
+      } catch {
+        notice.textContent = 'Tab storage unavailable. Selections may be lost on navigation.';
+      }
+      active = selected.size > 0;
+      sync();
+    }
+
+    function remember(page) {
+      selected.set(statusKey(page),{...page,view:location.pathname});
+    }
 
     function nodePages(node) {
       const pages = sources(node,node.dataset.organize);
@@ -220,13 +270,20 @@
           'Narrow the filters. Selection unchanged (' + selected.size + ').';
         return;
       }
-      for (const [key,page] of additions) selected.set(key,page);
+      for (const [,page] of additions) remember(page);
+      storeTray();
       sync();
     };
 
     function sync() {
-      bar.hidden = !active;
-      start.hidden = active;
+      bar.hidden = !selected.size && (!filters || !active);
+      if (start) start.hidden = active;
+      if (recordButton) {
+        const included = selected.has(statusKey(currentPage));
+        recordButton.textContent = included ? 'Remove from tray' : 'Add to tray';
+        recordButton.setAttribute('aria-pressed',String(included));
+      }
+      cancel.textContent = selected.size ? 'Clear tray' : 'Cancel';
       review.disabled = !selected.size;
       summary.textContent = selected.size + ' of 100 selected';
       for (const node of document.querySelectorAll('[data-organize]')) {
@@ -276,12 +333,14 @@
           summary.textContent = 'Limit reached. Review your 100 records first.';
           return;
         }
-        selected.set(key,page);
+        remember(page);
       }
+      if (!filters) active = selected.size > 0;
+      storeTray();
       sync();
     }
 
-    start.onclick = () => {
+    if (start) start.onclick = () => {
       active = true;
       notice.textContent = '';
       sync();
@@ -289,13 +348,18 @@
     };
     function finish() {
       selected.clear();
+      storeTray();
       active = false;
       sync();
-      start.focus({preventScroll:true});
+      (start || recordButton)?.focus({preventScroll:true});
     }
     cancel.onclick = finish;
     document.addEventListener('ks-badges', () => { if (active) sync(); });
     bar.hidden = true;
+    restoreTray();
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) restoreTray();
+    });
 
     function preview(row, thumb) {
       const frame = add(row,'span','No preview',{className:'ks-preview'});
@@ -317,12 +381,18 @@
       const rows = new Map();
       function updateReview() {
         const matches = new Set(Array.from(matchingPages(),statusKey));
-        let hidden = 0;
+        if (currentPage) matches.add(statusKey(currentPage));
+        let hidden = 0, other = 0;
         for (const [key,flag] of rows) {
           flag.hidden = matches.has(key);
-          if (!flag.hidden) hidden++;
+          if (flag.hidden) continue;
+          const elsewhere = selected.get(key).view !== location.pathname;
+          flag.textContent = elsewhere ? 'From another view' : 'Hidden by filters';
+          if (elsewhere) other++;
+          else hidden++;
         }
-        count.textContent = selected.size + ' selected · ' + hidden + ' hidden by filters';
+        count.textContent = selected.size + ' selected · ' + hidden + ' hidden by filters' +
+          (other ? ' · ' + other + ' from other views' : '');
       }
       for (const [key,page] of selected) {
         const row = add(list,'li');
@@ -337,12 +407,13 @@
         remove.onclick = () => {
           const next = row.nextElementSibling || row.previousElementSibling;
           selected.delete(key);
+          storeTray();
           rows.delete(key);
           row.remove();
           sync();
           if (!selected.size) {
             box.close();
-            cancel.focus();
+            (filters ? cancel : recordButton)?.focus();
             return;
           }
           updateReview();
@@ -421,9 +492,26 @@
         }
       };
     };
+
+    return (toolbar, title) => {
+      const page = record(location.pathname);
+      if (!page || !/^(?:(?:commercial|primary)\/)?(?:item|vouchers|redemptions|pay-codes)\/[^/]+\/$/.test(page.path)) return;
+      currentPage = {...page,title:title || page.title};
+      const photo = page.path.match(/^item\/([a-f0-9]{12})\/$/);
+      if (photo) currentPage.thumb = '/view/' + page.port + '/thumbs/' + photo[1] + '.jpg';
+      const claim = page.path.match(/redemptions\/(claim-\d+)\/$/);
+      if (claim) {
+        const image = [...document.querySelectorAll('img.evidence-preview')].find(img =>
+          img.src.includes('/' + claim[1] + '/') && img.src.endsWith('-preview.png'));
+        if (image && new URL(image.src).origin === location.origin) currentPage.thumb = new URL(image.src).pathname;
+      }
+      recordButton = add(toolbar,'button','Add to tray',{type:'button'});
+      recordButton.onclick = () => toggle(currentPage);
+      sync();
+    };
   }
 
-  if (filters) bulkSelection();
+  const attachTray = (filters || document.getElementById('ks-shell')) && bulkSelection();
 
   function paintBadges() {
     for (const node of document.querySelectorAll('[data-organize],a.day-item')) {
@@ -578,6 +666,7 @@
       });
     }
     if (display && !display.widgets.includes('saved')) return;
+    if (attachTray) attachTray(bar, title);
     organizers(bar, {...key, title});
     if (!shell) add(bar, 'a', 'Saved', {href: '/saved'});
     refreshCurrent = draw;

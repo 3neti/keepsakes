@@ -93,11 +93,15 @@ async def check():
             assert (await client.get("/auth/check")).status_code == 204
             home = await client.get("/")
             assert home.status_code == 200 and home.headers["referrer-policy"] == "no-referrer"
+            scope = home.text.split('data-tray-scope="')[1].split('"')[0]
+            assert len(scope) == 64 and token not in home.text
+            assert scope in (await client.get("/timeline")).text
             assert (await client.post("/auth/logout")).status_code == 204
             assert not Login(folder).active(token)
             await login()
             assert (await verify(otp)).status_code == 200
             assert (await verify(recovery)).status_code == 303
+            assert scope not in (await client.get("/")).text
             Login(folder).revoke()
             assert (await client.get("/auth/check")).status_code == 401
             await login()

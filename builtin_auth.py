@@ -1,5 +1,6 @@
 """Single-owner login for the local HTTPS Herd viewer."""
 from contextlib import closing
+from contextvars import ContextVar
 import hashlib
 import hmac
 import os
@@ -68,6 +69,8 @@ def enroll(folder, email, password, seed, last, codes):
 
 
 class Login:
+    tray_scope = ContextVar("tray_scope", default="")
+
     def __init__(self, folder, *, mfa=True, lifetime=LIFETIME):
         self.mfa = mfa
         self.lifetime = lifetime
@@ -191,7 +194,12 @@ class Login:
             if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
                 return RedirectResponse("/auth/login", 303)
             return Response(status_code=401)
-        return await call_next(request)
+        # Separate browser selections across logins without exposing the session cookie.
+        scope = self.tray_scope.set(digest("selection-tray:" + token).hex())
+        try:
+            return await call_next(request)
+        finally:
+            self.tray_scope.reset(scope)
 
     async def login(self, request):
         pending = request.cookies.get(PENDING, "")

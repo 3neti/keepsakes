@@ -15,6 +15,7 @@
         if (result.ok || result.type === 'opaqueredirect' || result.status === 401) {
           const check = await fetch('/auth/check', {cache: 'no-store', redirect: 'manual'});
           if ([401, 403].includes(check.status) || check.type === 'opaqueredirect') {
+            try { sessionStorage.removeItem('ks-selection'); } catch {}
             document.documentElement.hidden = true;
             location.replace('/');
             return;

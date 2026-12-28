@@ -182,6 +182,7 @@ def library_navigation():
 
 
 templates.globals["library_navigation"] = library_navigation
+templates.globals["tray_scope"] = lambda: settings.login.tray_scope.get() if settings.builtin else "tab"
 
 
 def decorate(content, display=None):

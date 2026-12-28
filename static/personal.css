@@ -91,3 +91,10 @@ dialog.ks-review { width:min(580px,95vw); box-sizing:border-box; padding:clamp(1
   .ks-review .ks-preview { width:48px; height:48px }
   .ks-review li button { grid-column:2; justify-self:start; padding:5px 0 }
 }
+
+#ks-shell + .ks-bulk, #ks-shell + .ks-bulk + .ks-bulk-result {
+  box-sizing:border-box; width:min(1240px,94%); margin:12px auto;
+}
+.ks-bulk > strong { font:600 15px/1.4 system-ui; color:inherit }
+.ks-bulk > button[hidden] { display:none }
+@media print { .ks-bulk,.ks-bulk-result { display:none!important } }
