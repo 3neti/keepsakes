@@ -431,7 +431,7 @@ async def view(port: int, path: str, request: Request):
         return PlainTextResponse("Unknown collection or path", status_code=404)
 
     def render_page(content):
-        return decorate(content, redemption.display(CATALOG.parent, cards[port], path))
+        return decorate(content, redemption.display(CATALOG.parent, cards[port], path, content))
 
     if cards[port].get("herd_site") or (settings.cloud and not settings.herd):
         if cards[port].get("herd_site"):

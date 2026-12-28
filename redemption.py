@@ -2,9 +2,10 @@
 from collections import Counter
 import hashlib
 import json
-import re
 import os
+import re
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 import timeline
 
@@ -97,7 +98,84 @@ def combined_page(root, card, path):
     return None
 
 
-def display(root, card, path):
+def rider_index(root, card):
+    return index(root, card).with_suffix(".riders.json")
+
+
+def rider_record(article, code):
+    """Only reuse text already displayed by the privacy-checked offline viewer."""
+    record = {}
+    section = article.select_one("#rider-experience")
+    if not section:
+        return record
+    for paragraph in section.find_next_siblings("p"):
+        text = paragraph.get_text(" ", strip=True)
+        if text.startswith("Design · "):
+            design, _, version = text.removeprefix("Design · ").partition(" · Version ")
+            if design and design != "Not recorded":
+                record["design"] = design
+                if version.isdigit():
+                    record["version"] = version
+        if not paragraph.strong or text not in ("Message", "Splash content", "Destination"):
+            continue
+        value = paragraph.find_next_sibling()
+        if not value or value.name != "p":
+            continue
+        value = value.get_text(" ", strip=True)
+        if text == "Message":
+            record["message"] = value
+        elif text == "Splash content":
+            record["splashConfigured"] = True
+        else:
+            record["domain"] = "Recorded URL"
+            try:
+                url = urlsplit(value)
+                if url.scheme in ("http", "https") and url.hostname:
+                    record["domain"] = url.hostname
+            except ValueError:
+                pass
+    for image in article.select("img.evidence-preview[src]"):
+        for kind in ("splashes", "stamps"):
+            if image["src"].endswith(f"/assets/{kind}/{code}-preview.png"):
+                record[kind] = True
+    return record
+
+
+def publish_riders(root, card, summaries):
+    from bs4 import BeautifulSoup
+    site = timeline.inside(root, card["search"]).parent.parent
+    records = {}
+    for source in (["primary", "commercial"] if card["timeline"]["kind"] == "paired" else [""]):
+        pages = list((site/source/"pay-codes").glob("pay-code-*/index.html"))
+        if len(pages) != summaries[source]["codes"]:
+            raise ValueError("Unexpected Pay Code page count")
+        for page in pages:
+            code = page.parent.name
+            record = rider_record(BeautifulSoup(page.read_text(), "html.parser").article, code)
+            for kind in ("splashes", "stamps"):
+                if record.get(kind) and not (site/source/"assets"/kind/(code+"-preview.png")).is_file():
+                    raise ValueError("Missing artwork preview")
+            records[page.parent.relative_to(site).as_posix() + "/"] = record
+    timeline.write_index(rider_index(root, card), dict(identity=card["identity"], timeline=card["timeline"],
+                                                       records=records))
+
+
+def page_riders(root, card, path, content):
+    if not re.fullmatch(r"(?:(?:primary|commercial)/)?(?:redeemers|issuers|pay-codes|redemptions)/.*", path):
+        return {}
+    try:
+        data = json.loads(rider_index(root, card).read_text())
+        if data["identity"] != card["identity"] or data["timeline"] != card["timeline"]:
+            return {}
+        targets = {path.removesuffix("index.html")}
+        for href in re.findall(rb'<a [^>]*href="([./a-z0-9-]+/)"', content):
+            targets.add(urljoin("/" + path, href.decode()).lstrip("/"))
+        return {key: data["records"][key] for key in targets if key in data["records"]}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return {}
+
+
+def display(root, card, path, content=b""):
     base = card["presentation"]
     if base["layout"] != "journal" or (card.get("timeline") or {}).get("kind") not in ("claims", "paired"):
         return base
@@ -110,6 +188,7 @@ def display(root, card, path):
         overview = path in ("", "index.html", source + "/", source + "/index.html")
         options = dict(title=card["title"], directories=list(directories(root, card)), paired=card["timeline"]["kind"] == "paired",
                        summary=summaries.get(source) if overview else None)
+        options["riders"] = page_riders(root, card, path, content)
         return dict(base, sections={}, redemption=options)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return base
@@ -128,5 +207,6 @@ if __name__ == "__main__":
     sources = {"claims": [""], "paired": ["primary", "commercial"]}[card["timeline"]["kind"]]
     root = app.CATALOG.parent
     result = build(root, card, dict(zip(sources, args.snapshots, strict=True)))
+    publish_riders(root, card, result["summaries"])
     timeline.write_index(index(root, card), result)
     print({key: value for key, value in result["summaries"][""].items() if key != "recent"})

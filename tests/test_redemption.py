@@ -133,3 +133,38 @@ class DirectoryTests(unittest.TestCase):
         self.assertIsNone(redemption.combined_page(self.root, card, "selfie/"))
         with self.assertRaises(personal.HTTPException):
             personal.page_key(self.root, card, "selfie/")
+
+
+class RiderTests(unittest.TestCase):
+    def test_only_published_text_and_offline_artwork_are_projected(self):
+        from bs4 import BeautifulSoup
+        article = BeautifulSoup("""
+        <article><h2 id="rider-experience">Rider experience</h2>
+        <p>Design · Amber · Version 3</p>
+        <img class="evidence-preview" src="../../assets/splashes/pay-code-000001-preview.png">
+        <p><strong>Splash content</strong></p><p>private HTML</p>
+        <p><strong>Message</strong></p><p>Hello [mobile hidden]</p>
+        <p><strong>Destination</strong></p><p>https://example.org/path?key=private</p>
+        </article>""", "html.parser").article
+        self.assertEqual(redemption.rider_record(article, "pay-code-000001"), dict(
+            design="Amber", version="3", domain="example.org", message="Hello [mobile hidden]",
+            splashConfigured=True, splashes=True))
+        self.assertNotIn("splashes", redemption.rider_record(article, "pay-code-000002"))
+
+    def test_shared_identifiers_are_scoped_to_the_linked_archive(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            card = dict(port=9000, identity="test", timeline=dict(kind="paired"))
+            path = redemption.rider_index(root, card)
+            path.parent.mkdir()
+            records = {f"{source}/pay-codes/pay-code-000001/": {"message": source}
+                       for source in ["primary", "commercial"]}
+            path.write_text(json.dumps(dict(identity="test", timeline=card["timeline"], records=records)))
+            route = "primary/redeemers/redeemer-000001/"
+            content = b'<a href="../../pay-codes/pay-code-000001/">Code</a>'
+            self.assertEqual(redemption.page_riders(root, card, route, content),
+                             {"primary/pay-codes/pay-code-000001/": {"message": "primary"}})
+            self.assertEqual(redemption.page_riders(root, card, "primary/pay-codes/pay-code-000001/", b""),
+                             {"primary/pay-codes/pay-code-000001/": {"message": "primary"}})
+            self.assertFalse(redemption.page_riders(root, dict(card, identity="other"), route, content))
+            self.assertFalse(redemption.page_riders(root, card, "primary/selfie/", content))

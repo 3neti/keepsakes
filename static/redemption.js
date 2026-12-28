@@ -74,6 +74,124 @@
       if (parts[0] === slug) item.setAttribute('aria-current', 'true');
     }
   }
+  function remember(values) {
+    history.replaceState({...history.state, rx: values}, '');
+  }
+  const prior = history.state?.rx || {};
+  const riders = config.riders || {};
+  function localCode(anchor) {
+    if (!anchor || anchor.origin !== location.origin || !anchor.pathname.startsWith(root)) return;
+    const key = anchor.pathname.slice(root.length);
+    if (Object.hasOwn(riders, key)) return key;
+  }
+  function riderCells(row, code, stampIndex) {
+    const data = riders[code] || {};
+    const ref = code.split('/').at(-2);
+    const assets = root + code.split('pay-codes/')[0] + 'assets/';
+    const message = add(row, 'td', data.message || '—', 'rx-message');
+    if (data.message) message.dir = 'auto';
+    function artwork(cell, folder, label) {
+      if (!data[folder]) return false;
+      const a = link(cell, '', root + code + '#' + label.toLowerCase(), 'rx-art');
+      const img = add(a, 'img');
+      img.alt = label + ' · ' + ref;
+      img.loading = 'lazy';
+      img.src = assets + folder + '/' + ref + '-preview.png';
+      return true;
+    }
+    const splash = add(row, 'td');
+    if (!artwork(splash, 'splashes', 'Splash')) {
+      if (data.splashConfigured) link(splash, 'Text only', root + code + '#splash');
+      else splash.textContent = '—';
+    }
+    const destination = add(row, 'td');
+    if (data.domain) {
+      const tile = link(destination, '', root + code + '#splash', 'rx-domain');
+      add(tile, 'small', 'URL');
+      add(tile, 'span', data.domain);
+      tile.title = 'View the archived destination on this Pay Code';
+    } else destination.textContent = '—';
+    const stamp = stampIndex < 0 ? add(row, 'td') : row.cells[stampIndex];
+    if (data.design || data.stamps) {
+      stamp.replaceChildren();
+      if (!artwork(stamp, 'stamps', 'Stamp')) {
+        const tile = link(stamp, '', root + code + '#stamp', 'rx-design');
+        add(tile, 'small', data.version ? 'Design · v' + data.version : 'Design');
+        add(tile, 'span', data.design);
+        tile.title = 'Recorded design only. Original stamp image unavailable.';
+      }
+    } else if (stampIndex < 0) stamp.textContent = '—';
+  }
+  function enrich(table) {
+    const head = table.tHead?.rows[0];
+    if (!head || !table.tBodies.length) return;
+    const labels = Array.from(head.cells, cell => cell.textContent.trim());
+    const column = labels.findIndex(name => ['Code','Pay Code','Archive reference'].includes(name));
+    if (column < 0) return;
+    const rows = Array.from(table.tBodies[0].rows);
+    const codes = rows.map(row => localCode(row.cells[column]?.querySelector('a')));
+    if (!codes.some(Boolean)) return;
+    const stamp = labels.indexOf('Stamp');
+    for (const name of ['Rider message','Splash','URL', ...(stamp < 0 ? ['Stamp'] : [])]) {
+      add(head, 'th', name).scope = 'col';
+      labels.push(name);
+    }
+    table.dataset.rxRiders = '';
+    // The heading already identifies this redeemer on every row.
+    const self = labels.indexOf('Redeemer');
+    if (parts[0] === 'redeemers' && parts[1]?.startsWith('redeemer-') && self >= 0) {
+      head.cells[self].hidden = true;
+      for (const row of rows) row.cells[self].hidden = true;
+    }
+    const caption = table.createCaption();
+    caption.textContent = 'Rider settings at export · URL cards and design badges open archived details. A dash means no record.';
+    rows.forEach((row, i) => {
+      riderCells(row, codes[i] || '', stamp);
+      for (const cell of row.cells) cell.dataset.label = labels[cell.cellIndex];
+      const attempt = row.cells[labels.indexOf('Attempt')]?.querySelector('a');
+      const anchor = attempt && document.getElementById(attempt.textContent.trim());
+      if (anchor?.matches('h2') && anchor.nextElementSibling?.matches('p') &&
+          anchor.nextElementSibling.querySelector('img')) {
+        link(attempt.parentElement, 'View evidence ↓', '#' + anchor.id, 'rx-jump');
+      }
+    });
+  }
+  if (Object.keys(riders).length) {
+    for (const table of article.querySelectorAll('table')) enrich(table);
+  }
+  const detail = /^(claim|pay-code|redeemer)-[0-9]+$/.test(parts[1] || '');
+  if (detail) {
+    document.body.classList.add('rx-detail');
+    const nav = document.createElement('nav');
+    nav.className = 'rx-record-links';
+    nav.setAttribute('aria-label', 'Related records');
+    const heading = article.querySelector('h1');
+    heading.after(nav);
+    for (const [slug, name] of [['redeemers','Redeemer'],['pay-codes','Pay Code']]) {
+      const related = article.querySelector('a[href*="/' + slug + '/"]');
+      if (parts[0] === 'redemptions' && related && related.origin === location.origin && related.pathname.startsWith(base)) {
+        link(nav, name, related.href);
+      }
+    }
+    for (const [id, name] of [['redemption-timeline','Attempts'],['evidence','Evidence'],
+                              ['claim-evidence','Evidence'],['rider-experience','Rider'],['stamp','Stamp']]) {
+      if (article.querySelector('#' + id)) link(nav, name, '#' + id);
+    }
+    if (parts[0] === 'redeemers') {
+      const first = article.querySelector('.rx-jump');
+      if (first) link(nav, 'Evidence', first.hash);
+    }
+    if (!nav.childElementCount) nav.remove();
+  }
+  // Restore the native MkDocs filters only after history.js has created its inputs.
+  if (article.querySelector('#filters')) window.addEventListener('load', () => {
+    const inputs = Array.from(article.querySelectorAll('#filters input'));
+    inputs.forEach((input, i) => {
+      if (typeof prior.fields?.[i] === 'string') input.value = prior.fields[i];
+      input.addEventListener('input', () => remember({fields: inputs.map(x => x.value)}));
+    });
+    if (prior.fields) inputs[0]?.dispatchEvent(new Event('input'));
+  });
   const filters = article.querySelector('#rx-filter');
   if (filters) {
     document.body.classList.add('rx-directory');
@@ -94,7 +212,8 @@
     field.spellcheck = false;
     const count = add(filters, 'output');
     count.setAttribute('aria-live', 'polite');
-    let selected = '';
+    let selected = Object.hasOwn(sources, prior.source) ? prior.source : '';
+    if (!field.hidden && typeof prior.query === 'string') field.value = prior.query;
     function update() {
       const words = normalize(field.value).split(' ');
       let visible = 0;
@@ -114,7 +233,10 @@
       button.value = key;
       button.onclick = () => { selected = key; update(); };
     }
-    field.oninput = update;
+    filters.addEventListener('click', event => {
+      if (event.target.closest('button')) remember({source:selected, query:field.value});
+    });
+    field.oninput = () => { update(); remember({source:selected, query:field.value}); };
     update();
   }
   if (!summary) {
