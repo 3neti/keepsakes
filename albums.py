@@ -7,6 +7,8 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 from personal import PageRef, database, page_key, selected_pages
+import redeemers
+import riders
 import timeline
 
 
@@ -14,6 +16,8 @@ class AlbumEdit(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     pages: list[PageRef] = Field(default_factory=list, max_length=100)
     action: Literal["list", "show", "create", "rename", "delete", "add", "remove", "earlier", "later", "add-many"]
+    cover_index: int | None = Field(default=None, ge=0, lt=100)
+    cover_thumb: str = Field(default="", max_length=1024)
     album: str = Field(default="", max_length=32)
     version: str = Field(default="", max_length=32)
     name: str = Field(default="", max_length=80)
@@ -21,6 +25,35 @@ class AlbumEdit(BaseModel):
     port: int = 0
     path: str = Field(default="", max_length=1024)
     title: str = Field(default="", max_length=300)
+
+
+def selected_cover(root, cards, edit, batch):
+    """Resolve a tray preview against its archive, never an arbitrary supplied URL."""
+    if edit.cover_index is None and not edit.cover_thumb:
+        return None
+    if not batch or edit.cover_index is None or edit.cover_index >= len(edit.pages) or not edit.cover_thumb:
+        raise HTTPException(400)
+    ref = edit.pages[edit.cover_index]
+    card = next(c for c in cards if c["port"] == ref.port)
+    key = page_key(root, card, ref.path)
+    url = card["url"] + key[1]
+    thumb = edit.cover_thumb
+    if "pay-codes/" in key[1]:
+        data = redeemers.directory(root, cards)
+        items = riders.gallery(root, cards, data)["items"] if data else []
+        valid = any(item.get("image") == thumb and any(use["url"] == url for use in item["uses"])
+                    for item in items)
+    else:
+        events, _ = timeline.entries(root, cards)
+        valid = any(event["url"] == url and event["thumb"] == thumb for event in events)
+        if not valid and "redemptions/" in key[1]:
+            data = redeemers.directory(root, cards)
+            valid = data and any(row["url"] == url and redeemers.review_thumbnail(row) == thumb
+                                 for row in redeemers.ledger(data)["rows"])
+    source = next((c for c in cards if thumb.startswith(c["url"])), None)
+    if not valid or not source:
+        raise HTTPException(400, "Unavailable cover")
+    return key, source["identity"], thumb.removeprefix(source["url"])
 
 
 def albums(root, cards, edit, data=None):
@@ -37,10 +70,15 @@ def manage(db, root, cards, edit):
         id TEXT PRIMARY KEY, album TEXT REFERENCES albums(id) ON DELETE CASCADE,
         collection TEXT, path TEXT, title TEXT, position INTEGER,
         UNIQUE(album, collection, path))""")
+    db.execute("""CREATE TABLE IF NOT EXISTS album_covers (
+        album TEXT PRIMARY KEY REFERENCES albums(id) ON DELETE CASCADE,
+        member TEXT NOT NULL REFERENCES album_pages(id) ON DELETE CASCADE,
+        source TEXT NOT NULL, preview TEXT NOT NULL)""")
     action = edit.action
     batch = None
     if action == "add-many" or (action == "create" and edit.pages):
         batch = selected_pages(root, cards, edit.pages)
+    cover = selected_cover(root, cards, edit, batch)
     db.execute("BEGIN" if action in {"list", "show"} else "BEGIN IMMEDIATE")
     identity = edit.album
     version = uuid.uuid4().hex
@@ -57,6 +95,7 @@ def manage(db, root, cards, edit):
         if page or not listing:
             return listing
         pages = db.execute("SELECT album,collection,path FROM album_pages ORDER BY position").fetchall()
+        pinned = db.execute("SELECT * FROM album_covers").fetchall()
         db.commit()
         events, _ = timeline.entries(root, cards)
         previews = {event["url"]: event["thumb"] for event in events if event["thumb"]}
@@ -66,6 +105,9 @@ def manage(db, root, cards, edit):
             url = urls.get(member["collection"], "") + member["path"]
             if url in previews:
                 covers.setdefault(member["album"], previews[url])
+        for pin in pinned:
+            if pin["source"] in urls:
+                covers[pin["album"]] = urls[pin["source"]] + pin["preview"]
         return [dict(item, thumb=covers.get(item["id"], "")) for item in listing]
     if action != "create":
         album = db.execute("SELECT * FROM albums WHERE id=?", (identity,)).fetchone()
@@ -74,8 +116,9 @@ def manage(db, root, cards, edit):
         if action == "show":
             members = db.execute("SELECT * FROM album_pages WHERE album=? ORDER BY position",
                                  (identity,)).fetchall()
+            pin = db.execute("SELECT * FROM album_covers WHERE album=?", (identity,)).fetchone()
             db.commit()
-            return describe(root, cards, album, members)
+            return describe(root, cards, album, members, pin)
         if album["version"] != edit.version:
             raise HTTPException(409)
     if action in {"create", "rename"}:
@@ -102,7 +145,13 @@ def manage(db, root, cards, edit):
             changed += db.execute("""INSERT INTO album_pages VALUES (?,?,?,?,?,?)
                 ON CONFLICT(album,collection,path) DO NOTHING""",
                 (uuid.uuid4().hex, identity, *key, title, position + changed)).rowcount
-        if batch and not changed:
+        if cover:
+            key, source, preview = cover
+            member = db.execute("SELECT id FROM album_pages WHERE album=? AND collection=? AND path=?",
+                                (identity, *key)).fetchone()
+            db.execute("INSERT OR REPLACE INTO album_covers VALUES (?,?,?,?)",
+                       (identity, member["id"], source, preview))
+        if batch and not changed and not cover:
             return dict(id=identity, version=edit.version, changed=0)
     if action in {"earlier", "later", "remove"}:
         rows = db.execute("SELECT id,position FROM album_pages WHERE album=? ORDER BY position",
@@ -122,7 +171,7 @@ def manage(db, root, cards, edit):
     return dict(id=identity, version=version, **({"changed": changed} if batch else {}))
 
 
-def describe(root, cards, album, members):
+def describe(root, cards, album, members, pin=None):
     catalog = {card["identity"]: card for card in cards}
     events, _ = timeline.entries(root, cards) if members else ([], [])
     previews = {event["url"]: event for event in events}
@@ -135,7 +184,9 @@ def describe(root, cards, album, members):
         except (HTTPException, OSError):
             url = ""
         event = previews.get(url, {})
-        items.append(dict(id=row["id"], title=row["title"], url=url, thumb=event.get("thumb", ""),
-                          large=event.get("large", ""),
+        pinned = bool(pin and pin["member"] == row["id"] and pin["source"] in catalog)
+        thumb = catalog[pin["source"]]["url"] + pin["preview"] if pinned else event.get("thumb", "")
+        items.append(dict(id=row["id"], title=row["title"], url=url, thumb=thumb, cover=pinned,
+                          large=event.get("large", "") if thumb == event.get("thumb") else "",
                           collection=card["title"] if card else "Unavailable collection"))
     return dict(id=album["id"], name=album["name"], version=album["version"], items=items)

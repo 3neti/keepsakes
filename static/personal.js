@@ -186,16 +186,17 @@
     notice.className = 'ks-bulk-result';
     bar.after(notice);
     let active = false;
-    let recordButton, currentPage;
+    let recordButton, currentPage, coverKey;
 
     function storeTray() {
+      if (!selected.has(coverKey)) coverKey = undefined;
       if (!scope) return;
       try {
         if (!selected.size) sessionStorage.removeItem(storageKey);
         else {
           const pages = [...selected.values()].map(({port,path,title,thumb,view}) =>
             ({port,path,title,thumb,view}));
-          sessionStorage.setItem(storageKey,JSON.stringify({scope,pages}));
+          sessionStorage.setItem(storageKey,JSON.stringify({scope,pages,coverKey}));
         }
       } catch {
         notice.textContent = 'Tab storage unavailable. Selections may be lost on navigation.';
@@ -205,6 +206,7 @@
     function restoreTray() {
       if (!scope) return;
       selected.clear();
+      coverKey = undefined;
       try {
         const tray = JSON.parse(sessionStorage.getItem(storageKey) || 'null');
         if (tray && tray.scope === scope && Array.isArray(tray.pages) && tray.pages.length <= 100) {
@@ -218,6 +220,7 @@
             if (typeof item.thumb === 'string') page.thumb = item.thumb;
             selected.set(statusKey(page),page);
           }
+          if (selected.get(tray.coverKey)?.thumb) coverKey = tray.coverKey;
         } else if (tray) sessionStorage.removeItem(storageKey);
       } catch {
         notice.textContent = 'Tab storage unavailable. Selections may be lost on navigation.';
@@ -361,15 +364,37 @@
       if (event.persisted) restoreTray();
     });
 
-    function preview(row, thumb) {
+    function preview(row, page, unavailable) {
+      const thumb = page.thumb;
       const frame = add(row,'span','No preview',{className:'ks-preview'});
-      if (!/^\/view\/\d+\/[\w./-]+\.(?:png|jpe?g|webp)$/i.test(thumb) || thumb.includes('..')) return;
-      const image = document.createElement('img');
-      image.alt = '';
-      image.loading = 'lazy';
-      image.onerror = () => { frame.textContent = 'No preview'; };
-      frame.replaceChildren(image);
+      if (!/^\/view\/\d+\/[\w./-]+\.(?:png|jpe?g|webp)$/i.test(thumb) || thumb.includes('..')) return false;
+      frame.textContent = '';
+      const zoom = add(frame,'button','',{type:'button'});
+      zoom.setAttribute('aria-label','Enlarge ' + page.title);
+      const image = add(zoom,'img','',{alt:'',loading:'lazy',draggable:false});
+      image.onerror = () => {
+        frame.textContent = 'No preview';
+        unavailable();
+      };
       image.src = thumb;
+      zoom.onclick = () => {
+        const viewer = add(document.body,'dialog','',{className:'ks-enlarge'});
+        viewer.setAttribute('aria-label','Enlarged preview');
+        const close = add(viewer,'button','Close',{type:'button',className:'ks-album-btn'});
+        close.onclick = () => viewer.close();
+        const large = add(viewer,'img','',{alt:page.title});
+        const src = thumb.replace(/\/thumbs\/([a-f0-9]{12}\.jpg)$/, '/previews/$1')
+          .replace(/(\/stamp-images\/[a-f0-9]{64}\/)preview\.png$/, '$1original.png');
+        large.onerror = () => {
+          large.onerror = null;
+          large.src = thumb;
+        };
+        large.src = src;
+        add(viewer,'p',page.title);
+        viewer.onclose = () => viewer.remove();
+        viewer.showModal();
+      };
+      return true;
     }
 
     review.onclick = () => {
@@ -377,7 +402,35 @@
       body.className = 'ks-batch';
       box.classList.add('ks-review');
       const count = add(body,'strong','',{role:'status'});
+      add(body,'small','Drag the handle or use Earlier and Later. Choose a cover for an album.');
       const list = add(body,'ol');
+      const orderStatus = add(body,'span','',{role:'status',className:'ks-order-status'});
+      let dragged;
+      function updateOrder() {
+        const items = [...list.children];
+        items.forEach((row,index) => {
+          row.querySelector('.ks-position').textContent = String(index+1);
+          row.querySelector('.ks-up').disabled = index === 0;
+          row.querySelector('.ks-down').disabled = index === items.length - 1;
+          const cover = row.querySelector('.ks-cover');
+          const pinned = row.dataset.key === coverKey;
+          cover.setAttribute('aria-pressed',String(pinned));
+          cover.textContent = pinned ? '★ Cover' : 'Set cover';
+          row.classList.toggle('ks-pinned',pinned);
+        });
+      }
+      function move(row, target, after) {
+        if (!target || row === target || body.inert) return;
+        if (after) target.after(row);
+        else target.before(row);
+        const ordered = [...list.children].map(el => selected.get(el.dataset.key));
+        selected.clear();
+        for (const page of ordered) selected.set(statusKey(page),page);
+        storeTray();
+        updateOrder();
+        orderStatus.textContent = 'Moved to position ' + ([...list.children].indexOf(row)+1) + ' of ' + selected.size;
+        row.scrollIntoView({block:'nearest'});
+      }
       const rows = new Map();
       function updateReview() {
         const matches = new Set(Array.from(matchingPages(),statusKey));
@@ -396,13 +449,64 @@
       }
       for (const [key,page] of selected) {
         const row = add(list,'li');
-        preview(row,page.thumb);
+        row.dataset.key = key;
+        const grip = add(row,'span','⠿',{className:'ks-grip',draggable:true,title:'Drag to reorder'});
+        add(grip,'span','',{className:'ks-position'});
+        grip.ondragstart = event => {
+          dragged = row;
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain','Move selection');
+        };
+        grip.ondragend = () => { dragged = null; };
+        row.ondragover = event => {
+          if (!dragged || dragged === row) return;
+          event.preventDefault();
+          row.classList.add('ks-target');
+        };
+        row.ondragleave = () => row.classList.remove('ks-target');
+        row.ondrop = event => {
+          event.preventDefault();
+          row.classList.remove('ks-target');
+          if (dragged) move(dragged,row,dragged.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING);
+          dragged = null;
+        };
+        const available = preview(row,page,() => {
+          cover.hidden = true;
+          if (coverKey === key) {
+            coverKey = undefined;
+            storeTray();
+            updateOrder();
+            orderStatus.textContent = 'Cover unavailable. Choose another preview.';
+          }
+        });
         const info = add(row,'div');
         add(info,'strong',page.title);
         const collection = document.querySelector('#ks-collections a[href="/view/' + page.port + '/"]');
         add(info,'small',collection?.textContent || 'Archive ' + page.port);
         rows.set(key,add(info,'span','Hidden by filters',{className:'ks-filtered'}));
-        const remove = add(row,'button','Remove',{type:'button'});
+        const tools = add(info,'div','',{className:'ks-sort-tools'});
+        const up = add(tools,'button','Earlier',{type:'button',className:'ks-up'});
+        const down = add(tools,'button','Later',{type:'button',className:'ks-down'});
+        up.onclick = () => {
+          move(row,row.previousElementSibling,false);
+          (up.disabled ? down : up).focus();
+        };
+        down.onclick = () => {
+          move(row,row.nextElementSibling,true);
+          (down.disabled ? up : down).focus();
+        };
+        const cover = add(tools,'button','Set cover',{type:'button',className:'ks-cover',hidden:!available});
+        cover.onclick = () => {
+          coverKey = coverKey === key ? undefined : key;
+          storeTray();
+          updateOrder();
+          if (coverKey && action.value === 'favorite-many') {
+            action.value = 'album';
+            action.onchange();
+          }
+          orderStatus.textContent = coverKey ? 'Cover selected for this album.' : 'Cover selection cleared.';
+        };
+        const remove = add(tools,'button','Remove',{type:'button',className:'ks-remove'});
         remove.setAttribute('aria-label','Remove ' + page.title + ' from selection');
         remove.onclick = () => {
           const next = row.nextElementSibling || row.previousElementSibling;
@@ -417,9 +521,11 @@
             return;
           }
           updateReview();
-          next.querySelector('button').focus();
+          updateOrder();
+          next.querySelector('.ks-remove').focus();
         };
       }
+      updateOrder();
       updateReview();
       document.addEventListener('ks-badges',updateReview);
       box.addEventListener('close',()=>document.removeEventListener('ks-badges',updateReview));
@@ -437,9 +543,15 @@
       album.add(new Option('Create a new album',''));
       const name = add(body,'input','',{hidden:true,placeholder:'New album name',maxLength:80});
       name.setAttribute('aria-label','New album name');
+      const hint = add(body,'small','',{hidden:true});
       const apply = add(body,'button','Apply to selection',{className:'ks-album-btn'});
       let albums;
-      album.onchange = () => { name.hidden = album.hidden || !!album.value; };
+      album.onchange = () => {
+        name.hidden = album.hidden || !!album.value;
+        hint.hidden = album.hidden;
+        hint.textContent = album.value ? 'New pages append in tray order. A selected cover replaces the current cover.' :
+          'Pages follow tray order. Without a selected cover, the first available preview is used.';
+      };
       action.onchange = async () => {
         tags.hidden = action.value !== 'tag-many';
         album.hidden = action.value !== 'album';
@@ -454,6 +566,10 @@
           finally { apply.disabled = action.disabled = false; }
         }
       };
+      if (coverKey) {
+        action.value = 'album';
+        action.onchange();
+      }
       apply.onclick = async () => {
         const values = tags.value.split(',').map(tag => tag.trim()).filter(Boolean);
         if (!tags.hidden && !values.length) {
@@ -466,7 +582,7 @@
         }
         const close = box.querySelector(':scope > button');
         const pages = payload();
-        list.inert = true;
+        body.inert = true;
         close.disabled = apply.disabled = true;
         box.oncancel = event => event.preventDefault();
         status.textContent = 'Saving…';
@@ -474,20 +590,26 @@
           let result;
           if (action.value === 'album') {
             const target = albums?.find(item => item.id === album.value);
+            const batch = {pages};
+            if (selected.has(coverKey)) {
+              batch.cover_index = [...selected.keys()].indexOf(coverKey);
+              batch.cover_thumb = selected.get(coverKey).thumb;
+            }
             result = target
-              ? await window.KeepsakeAlbums.api('add-many',{pages,album:target.id,version:target.version})
-              : await window.KeepsakeAlbums.api('create',{pages,name:name.value});
+              ? await window.KeepsakeAlbums.api('add-many',{...batch,album:target.id,version:target.version})
+              : await window.KeepsakeAlbums.api('create',{...batch,name:name.value});
           } else {
             result = await api(action.value,{pages,tags:tags.hidden ? [] : values});
             refreshBadges();
           }
           notice.textContent = result.changed + ' of ' + pages.length + ' updated. Existing matches were skipped.';
+          if (action.value === 'album' && coverKey) notice.textContent += ' Album cover saved.';
           box.close();
           finish();
         } catch (error) {
           status.textContent = error.message;
           box.oncancel = null;
-          list.inert = false;
+          body.inert = false;
           close.disabled = apply.disabled = false;
         }
       };

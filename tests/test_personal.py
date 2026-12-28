@@ -164,6 +164,20 @@ search="site/search/search_index.json"
         second = (await self.album("show", album=key))["items"][1]
         await self.album("earlier", album=key, member=second["id"], version=result["version"])
         self.assertEqual((await self.album("list"))[0]["thumb"], second["thumb"])
+        album = await self.album("show", album=key)
+        first = album["items"][1]
+        batch = dict(album=key, version=album["version"], cover_index=0,
+                     pages=[dict(port=8101, path="item/000000000001/")])
+        for invalid in [second["thumb"], "https://invalid.example/image.png", "/view/8101/../bad"]:
+            await self.album("add-many", expected=400, cover_thumb=invalid, **batch)
+        pin = await self.album("add-many", cover_thumb=first["thumb"], **batch)
+        self.assertEqual(pin["changed"], 0)
+        self.assertEqual((await self.album("list"))[0]["thumb"], first["thumb"])
+        moved = await self.album("earlier", album=key, member=first["id"], version=pin["version"])
+        moved = await self.album("later", album=key, member=first["id"], version=moved["version"])
+        self.assertEqual((await self.album("list"))[0]["thumb"], first["thumb"])
+        await self.album("remove", album=key, member=first["id"], version=moved["version"])
+        self.assertEqual((await self.album("list"))[0]["thumb"], second["thumb"])
 
     async def person(self, action, expected=200, **values):
         response = await self.client.post("/people", json=dict(action=action, **values))

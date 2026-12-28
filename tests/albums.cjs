@@ -65,6 +65,9 @@ async function check(browser,base,width) {
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+  await page.route(base+'/view/9001/thumbs/000000000001.jpg',route=>route.fulfill({
+    path:path.join(root,'site/thumbs/000000000001.jpg'),contentType:'image/gif'}));
+  await page.route(base+'/view/9001/previews/000000000001.jpg',route=>route.fulfill({status:404}));
   await page.route(base+'/view/9002/thumbs/000000000002.jpg',route=>route.fulfill({
     path:path.join(root,'site/thumbs/000000000002.jpg'),contentType:'image/gif'}));
   await page.route(base+'/view/9002/previews/000000000002.jpg',route=>width===320
@@ -132,17 +135,34 @@ async function check(browser,base,width) {
   await click('Review selection');
   await dialog.getByText('2 selected · 0 hidden by filters · 2 from other views').waitFor();
   assert.equal(await dialog.locator('li').count(),2);
+  const reviewRows=page.locator('.ks-review li');
+  await reviewRows.first().locator('.ks-preview button').click();
+  await page.locator('.ks-enlarge img').waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.ks-enlarge').waitFor({state:'detached'});
+  await reviewRows.first().locator('.ks-cover').click();
+  await reviewRows.first().locator('.ks-down').press('Enter');
+  assert.match(await reviewRows.last().innerText(),/Page 1/);
+  if (width>500) {
+    await reviewRows.last().locator('.ks-grip').dragTo(reviewRows.first());
+    assert.match(await reviewRows.first().innerText(),/Page 1/);
+    await reviewRows.first().locator('.ks-grip').dragTo(reviewRows.last());
+  }
+  assert.equal(await reviewRows.last().locator('.ks-cover').getAttribute('aria-pressed'),'true');
   await dialog.getByRole('button',{name:'Cancel'}).click();
   await page.goto(base+'/saved');
   await click('Review selection');
-  await dialog.getByLabel('Bulk action').selectOption('album');
+  assert.equal(await dialog.getByLabel('Bulk action').inputValue(),'album');
   await dialog.getByLabel('New album name').fill('Mixed tray');
   await click('Apply to selection');
   await page.getByText('2 of 2 updated.',{exact:false}).waitFor();
   await page.goto(base+'/albums');
+  await page.getByText('Mixed tray',{exact:true}).waitFor();
+  assert.match(await page.locator('#album-grid img').getAttribute('src'),/9001\/thumbs/);
   await page.getByText('Mixed tray',{exact:true}).click();
   await page.locator('#album-grid section').nth(1).waitFor();
-  assert.deepEqual((await page.locator('#album-grid small').allTextContents()).sort(),['Collection 1','Collection 2']);
+  assert.deepEqual(await page.locator('#album-grid small').allTextContents(),['Collection 2','Collection 1']);
+  await page.locator('#album-grid section').last().getByText('Album cover').waitFor();
   await click('Delete album');
   await dialog.getByRole('button',{name:'Delete album'}).click();
   await page.getByRole('button',{name:'New album'}).waitFor();
@@ -158,7 +178,7 @@ async function check(browser,base,width) {
   assert.equal(await dialog.locator('li img').count(),2);
   const filtered = dialog.locator('li:has(.ks-filtered:visible)');
   assert.match(await filtered.innerText(),/Page 2/);
-  await filtered.getByRole('button').click();
+  await filtered.locator('.ks-remove').click();
   await dialog.getByText('1 selected · 0 hidden by filters').waitFor();
   assert.equal(await dialog.getByLabel('New album name').inputValue(),'Selection test');
   await click('Apply to selection');
@@ -169,7 +189,7 @@ async function check(browser,base,width) {
   await click('Select records');
   await click('Select all matching records');
   await click('Review selection');
-  await dialog.locator('li button').click();
+  await dialog.locator('li .ks-remove').click();
   await dialog.waitFor({state:'detached'});
   assert.equal(await page.getByRole('button',{name:'Review selection'}).isDisabled(),true);
   await page.goto(base+'/albums');

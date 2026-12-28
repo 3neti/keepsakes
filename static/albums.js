@@ -13,6 +13,9 @@
       method:'POST', headers:{'Content-Type':'application/json'},
       body:JSON.stringify({action, ...values}), redirect:'error'
     });
+    if (response.status === 400 && values.cover_thumb) {
+      throw Error('Check the album name and cover. Choose another preview if the cover is unavailable.');
+    }
     if (response.status === 409) {
       const info = await response.json();
       throw Error(info.detail === 'Duplicate album' ? 'That album name is already in use.' :
@@ -141,6 +144,7 @@
       if (item.thumb) add(link,'img','',{src:item.thumb,loading:'lazy',alt:''});
       add(link,'small',item.collection);
       add(link,'h2',item.title);
+      if (item.cover) add(link,'span','Album cover',{className:'ks-marks'});
       if (!item.url) add(link,'p','Source page unavailable');
       const row = add(card,'div','',{className:'ks-album-actions'});
       if (item.url) {
