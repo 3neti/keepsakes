@@ -14,7 +14,7 @@ export function pesos(minor) {
     '.' + String(absolute % 100n).padStart(2, '0');
 }
 
-export function financialSummary(rows, panel) {
+export function financialStats(rows) {
   let paid = 0, minor = 0n, first = '', last = '';
   for (const {dataset: d} of rows) {
     if (!d.minor) continue;
@@ -23,6 +23,11 @@ export function financialSummary(rows, panel) {
     if (!first || d.day < first) first = d.day;
     if (!last || d.day > last) last = d.day;
   }
+  return {paid, minor, first, last};
+}
+
+export function financialSummary(rows, panel) {
+  const {paid, minor, first, last} = financialStats(rows);
   panel.querySelector('#paid').textContent = paid;
   panel.querySelector('#total').textContent = paid ? pesos(minor) : '—';
   panel.querySelector('#span').textContent = paid ? first + ' to ' + last : 'No successful disbursements';

@@ -18,6 +18,7 @@
       for (const {el, text: context} of uses) {
         el.hidden = (source.value && el.dataset.label !== source.value) ||
           (design.value && el.dataset.design !== design.value) ||
+          !window.KeepsakePersonal.matches(el.querySelector('a').href) ||
           !(text.includes(query) || context.includes(query));
         if (!el.hidden) count++;
       }
@@ -35,7 +36,7 @@
   for (const el of [search, source, design]) el.oninput = filter;
   for (const tab of tabs) tab.onclick = () => { kind = tab.dataset.kind; filter(); };
   function reset(name = '') {
-    search.value = source.value = '';
+    search.value = source.value = document.getElementById('personalization').value = '';
     design.value = name;
     kind = name ? 'Stamps' : '';
     filter();
@@ -44,6 +45,7 @@
   for (const button of root.querySelectorAll('.evolution button')) {
     button.onclick = () => reset(button.dataset.design);
   }
+  document.addEventListener('ks-filter', filter);
   window.addEventListener('pageshow', filter);
   filter();
 })();

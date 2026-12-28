@@ -73,10 +73,11 @@ def badges(db, catalog):
         return pages.setdefault(key, dict(port=key[0], path=key[1]))
 
     for row in db.execute("""SELECT collection, path, favorite,
-                             (note != '' OR tags != '[]') AS annotated FROM saved"""):
+                             note != '' AS noted, tags != '[]' AS tagged FROM saved"""):
         item = flags(row)
         if item is not None:
-            item.update(favorite=bool(row["favorite"]), annotated=bool(row["annotated"]))
+            item.update(favorite=bool(row["favorite"]), annotated=bool(row["noted"] or row["tagged"]),
+                        noted=bool(row["noted"]), tagged=bool(row["tagged"]))
 
     tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     for table, label in (("album_pages", "album"), ("person_links", "person"),

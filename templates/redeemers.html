@@ -16,7 +16,7 @@
 {% macro history(rows) %}
 <ol>
 {% for row in rows %}
-  <li data-day="{{ row.date[:10] }}" data-minor="{{ row.amount if row.amount is not none else '' }}"><span>{{ row.date }}<small>{{ row.basis }} · Manila</small></span>
+  <li data-time="{{ row.date }}" data-day="{{ row.date[:10] }}" data-minor="{{ row.amount if row.amount is not none else '' }}"><span>{{ row.date }}<small>{{ row.basis }} · Manila</small></span>
     <span><a href="{{ row.url }}">{{ row.label }}<small>{{ row.claim }} ↗</small></a><button type="button" class="ks-organize-btn" data-organize="{{ row.url }}" data-day="{{ row.date[:10] }}" aria-label="Organize {{ row.label }} {{ row.claim }}">Organize</button></span>
     <span data-badge>{{ row.status|replace('_',' ')|capitalize }}</span>
     <strong>{{ '₱{:,.2f}'.format(row.amount / 100) if row.amount is not none else '—' }}</strong></li>
@@ -28,7 +28,7 @@
   <h1>Unified Redeemers</h1>
   <p><a href="/redemptions">Browse all redemption attempts →</a></p>
   <p>Matched by mobile number. A shared or reassigned number may represent different people.</p>
-  <div class="lookup ks-filters">
+  <div class="lookup ks-filters" data-personal-filter>
     <label>Mobile number<input type="search" maxlength="4" inputmode="numeric" autocomplete="off" placeholder="Last four digits" aria-label="Last four digits"></label>
     <label>Archive coverage<select id="coverage"><option value="">All numbers</option><option value="both">Both archives</option><option value="single">One archive only</option></select></label>
     <label>Sort by<select id="order"><option value="">Shared numbers first</option><option value="latest">Most recent</option><option value="attempts">Most attempts</option><option value="high">Highest disbursements</option></select></label>
@@ -53,7 +53,7 @@
   {% endfor %}
   </div>
   {% if unlinked %}
-  <details><summary>Without a matched mobile ({{ unlinked|length }}) · excluded from totals</summary>{{ history(unlinked) }}</details>
+  <details id="unlinked"><summary>Without a matched mobile ({{ unlinked|length }}) · excluded from totals</summary>{{ history(unlinked) }}</details>
   {% endif %}
 </main>
 </body></html>

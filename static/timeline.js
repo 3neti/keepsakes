@@ -94,6 +94,7 @@ import {statusBadge} from './widgets.js';
     month.disabled = year.value === 'undated';
     if (month.disabled) month.value = '';
     const matches = records.filter(item =>
+      window.KeepsakePersonal.matches(item.url) &&
       (!collection.value || String(item.port) === collection.value) &&
       (!year.value || (item.date.slice(0,4) || 'undated') === year.value) &&
       (!month.value || item.date.slice(5,7) === month.value));
@@ -108,6 +109,7 @@ import {statusBadge} from './widgets.js';
     append(limit);
   }
 
+  document.addEventListener('ks-filter', () => refresh(Math.max(pageSize, shown)));
   const params = new URLSearchParams(location.hash.slice(1));
   for (const field of [collection,year,month,order]) {
     if ([...field.options].some(opt => opt.value === params.get(field.id))) field.value = params.get(field.id);

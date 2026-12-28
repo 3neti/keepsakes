@@ -117,6 +117,34 @@
   const statusKey = page => page.port + '/' + page.path;
   let statuses = new Map();
   let revision = 0;
+  const filters = document.querySelector('[data-personal-filter]');
+  const choice = document.createElement('select');
+  choice.id = 'personalization';
+  if (filters) {
+    const label = document.createElement('label');
+    label.textContent = 'Personalization';
+    label.append(choice);
+    filters.querySelector('button').before(label);
+    choice.disabled = true;
+    choice.add(new Option('Loading…', ''));
+    for (const [key, text] of Object.entries({
+      favorite:'Favorites only', noted:'With notes', tagged:'With tags', album:'In an album',
+      story:'In a story', person:'Linked to a person', place:'Linked to a place',
+      organized:'Organized', unorganized:'Unorganized'
+    })) choice.add(new Option(text,key));
+    choice.onchange = () => document.dispatchEvent(new Event('ks-filter'));
+    filters.querySelector('button').addEventListener('click', () => { choice.value = ''; }, true);
+  }
+
+  function matches(url) {
+    if (!choice.value) return true;
+    const page = record(url);
+    if (!page) return false;
+    const flags = statuses.get(statusKey(page));
+    if (choice.value === 'unorganized') return !flags;
+    if (choice.value === 'organized') return !!flags;
+    return !!flags?.[choice.value];
+  }
 
   function marks(pages) {
     const matches = pages.map(page => statuses.get(statusKey(page))).filter(Boolean);
@@ -152,15 +180,32 @@
   }
 
   async function refreshBadges() {
-    if (!document.querySelector('[data-organize],a.day-item,.pswp')) return;
+    if (!filters && !document.querySelector('[data-organize],a.day-item,.pswp')) return;
     const request = ++revision;
+    const previous = statuses;
     try {
       const rows = await api('badges');
       if (request !== revision) return;
       statuses = new Map(rows.map(row => [statusKey(row),row]));
     } catch {
       if (request !== revision) return;
-      statuses.clear();
+      statuses = new Map();
+      if (filters) {
+        const active = choice.value;
+        choice.value = '';
+        choice.disabled = true;
+        choice.options[0].textContent = 'Status unavailable';
+        if (active) choice.onchange();
+      }
+      paintBadges();
+      return;
+    }
+    if (filters) {
+      choice.disabled = false;
+      choice.options[0].textContent = 'All records';
+      if (choice.value && (previous.size !== statuses.size ||
+          [...statuses].some(([key,flags]) => flags[choice.value] !== previous.get(key)?.[choice.value] ||
+            !previous.has(key)))) choice.onchange();
     }
     paintBadges();
   }
@@ -210,7 +255,7 @@
 
   const presentation = document.querySelector('meta[name="ks-presentation"]');
   if (!presentation || JSON.parse(presentation.content).widgets.includes('saved')) {
-    window.KeepsakePersonal = {sources, organize, marks, paintBadges, refreshBadges};
+    window.KeepsakePersonal = {sources, organize, marks, paintBadges, refreshBadges, matches};
     window.addEventListener('pageshow', refreshBadges);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) refreshBadges();

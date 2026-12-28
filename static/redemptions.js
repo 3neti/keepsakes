@@ -19,7 +19,7 @@ function update() {
     const d = row.dataset;
     const match = !evidence || (evidence === 'yes' ? !!d.evidence :
       evidence === 'no' ? !d.evidence : d.evidence.split(' ').includes(evidence));
-    row.hidden = !match || d.day < start || (end && d.day > end) ||
+    row.hidden = !match || !window.KeepsakePersonal.matches(row.querySelector('[data-organize]').dataset.organize) || d.day < start || (end && d.day > end) ||
       (source && d.source !== source) || (status && d.status !== status) ||
       (person === 'linked' ? d.person === 'none' : person && d.person !== person);
     if (!row.hidden) visible.push(row);
@@ -36,5 +36,6 @@ byId('reset').onclick = () => {
   sort();
   update();
 };
+document.addEventListener('ks-filter', update);
 window.addEventListener('pageshow', update);
 update();

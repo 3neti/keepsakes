@@ -39,7 +39,7 @@ search="site/search/search_index.json"
         data = (await self.post(path="index.html", favorite=True, note="<test>",
                                 tags=[" Trip ", "trip", "2025"])).json()
         self.assertEqual((await self.post("badges")).json(), [
-            dict(port=8101, path="", favorite=True, annotated=True)])
+            dict(port=8101, path="", favorite=True, annotated=True, noted=True, tagged=True)])
         self.assertEqual(data["tags"], ["Trip", "2025"])
         self.assertEqual((await self.post("read")).json(), data)
         self.assertEqual((await self.post("list")).json(), [data])
@@ -82,7 +82,7 @@ search="site/search/search_index.json"
         await self.album("delete", expected=409, **key)
         double = await self.album("add", album=album, version=new["version"], port=8101, path="index.html")
         self.assertCountEqual((await self.post("badges")).json(), [
-            dict(port=8101, path="", favorite=True, annotated=True, album=True),
+            dict(port=8101, path="", favorite=True, annotated=True, noted=True, tagged=False, album=True),
             dict(port=8102, path="", album=True)])
         entries = await self.album("list", port=8101)
         self.assertEqual([(i["count"], i["included"]) for i in entries], [(2, 1), (1, 1)])

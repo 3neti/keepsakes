@@ -21,7 +21,7 @@
   <h1>Timeline</h1>
   <p class="explain">Redemptions use Manila time. Camera dates appear as recorded, with no time zone assumed.</p>
   {% if unavailable %}<p role="alert">Timeline unavailable for {{ unavailable|join(', ') }}. Rebuild the affected index.</p>{% endif %}
-  <div class="time-controls ks-filters">
+  <div class="time-controls ks-filters" data-personal-filter>
     <label>Collection<select id="collection">
       <option value="">All collections</option>
       {% for card in cards %}<option value="{{ card.port }}">{{ card.title }}</option>{% endfor %}
