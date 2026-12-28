@@ -1,0 +1,30 @@
+# Backup and recovery
+
+## What a Saved snapshot protects
+
+The job copies the entire personal SQLite database, including favorites, notes, tags, associations, stories, album order and pinned covers. An album stores references. The snapshot contains no original photographs, archive sites, catalog, login database, seed key, decryption keys or browser tray.
+
+## Check the last transfer
+
+1. Open `~/InstanceKeepsakes/recovery/` with Finder. Locate `saved-sync.json` and the named `saved-…sqlite3.age` file.
+2. Compare the receipt’s bucket, archive and verification time with your expected destination. A timestamp ending in **Z** is UTC. Add eight hours for Manila.
+3. Inspect `saved-sync.log` and `saved-sync-errors.log` privately. An unchanged run skips another upload. It does not recheck whether the previous object still exists.
+4. Follow [DigitalOcean Spaces](digitalocean.md) to check the encrypted object. Keep an independent copy of the matching key. Record the last successful check and any gaps.
+
+The sync utility verifies a new transfer by downloading it, comparing encrypted bytes and checking the recovered snapshot. This tests that transfer only. It does not exercise a complete replacement Mac.
+
+## Recover a copy without replacing the live library
+
+Use a trusted, private Mac with **age** installed, adequate disk space and a matching unprotected identity file. The following example requires replacing both paths. Run it from the Keepsakes checkout. Keep plaintext out of Git and shared folders.
+
+```sh
+.venv/bin/python saved_backup.py \
+  --identity "/private/path/to/matching.agekey" \
+  --recover "/private/path/to/saved-snapshot.sqlite3.age"
+```
+
+The default recovery destination is a fresh `restored-…` directory inside `~/InstanceKeepsakes/recovery/`. The recovered database is plaintext. Check the reported integrity result, then verify known albums and notes in an isolated library with the correct catalog.
+
+**Stop before switching databases.** Preserve the existing database and SQLite sidecars together with writers stopped. A replacement can lose newer edits. Make a rollback plan and obtain approval before switching. Never point a rehearsal at the live catalog or its sync job.
+
+For the complete collection, inventory evidence archives, media objects, catalog, indexes and authentication independently. Keep decryption material separately protected. A checksum calculated today cannot prove the original export checksum or source instance.

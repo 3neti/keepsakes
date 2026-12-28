@@ -126,3 +126,24 @@
 !/static/media.css
 !/static/record.js
 !/static/record.css
+
+# Sanitized handbook sources and synthetic fixture illustrations only
+!/mkdocs.yml
+!/manual-print.css
+!/build_manual.py
+!/private-inventory.example.yml
+!/docs/
+!/docs/index.md
+!/docs/user-manual/
+!/docs/user-manual/*.md
+!/docs/owners-handbook/
+!/docs/owners-handbook/*.md
+!/docs/emergency/
+!/docs/emergency/index.md
+!/docs/assets/
+!/docs/assets/guide.css
+!/docs/assets/library.png
+!/docs/assets/timeline.png
+!/docs/assets/saved.png
+!/docs/assets/tray.png
+!/docs/assets/album.png

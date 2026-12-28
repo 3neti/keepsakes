@@ -21,6 +21,7 @@
         {% if library.museum %}{% set museum = museum + [(library.museum,'Stamp Museum')] %}{% endif %}
         {% if museum %}{{ group('Redemption Museum', 'museum', museum) }}{% endif %}
         {{ group('Organize', 'organize', [('/people','People'),('/places','Places'),('/albums','Albums'),('/stories','Stories')]) }}
+        {{ group('Help', 'help', [('/manual/', 'Field guide'),('/manual/user-manual/', 'User manual'),('/manual/owners-handbook/', 'Owner’s handbook'),('/manual/owners-handbook/credential-locations/', 'Credentials guide'),('/manual/owners-handbook/backups/', 'Backup and recovery'),('/manual/owners-handbook/troubleshooting/', 'Troubleshooting'),('/manual/emergency/', 'Emergency guide')]) }}
         <div id="ks-account"></div>
       </nav>
     </div>

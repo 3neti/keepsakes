@@ -4,6 +4,37 @@ A private FastAPI homepage for trusted MkDocs viewers. In local mode it runs on 
 It searches local MkDocs indexes, checks viewer availability and
 relays read-only pages and media through one loopback address.
 
+## Read or rebuild the manual
+
+Start with the [field guide](docs/index.md), [credentials guide](docs/owners-handbook/credential-locations.md)
+or [one-page emergency instructions](docs/emergency/index.md). On the desktop choose
+**Help** or open [the local manual](https://keepsakes.test/manual/).
+
+The Markdown in `docs/` is authoritative. Use the existing docs-tooling environment
+with MkDocs 1.6 and Material, and WeasyPrint on PATH. Run from this checkout.
+
+```sh
+../packages/docs-tooling/.venv/bin/python build_manual.py
+```
+
+The strict build uses native Material with local assets, no remote fonts or plugin scripts.
+It externalizes inline scripts for the viewer's content security policy, then builds
+`~/InstanceKeepsakes/handbook/site/`, a standalone `START-HERE.html`, the combined
+`Field-Guide.pdf`, separate user and owner PDFs and a one-page `START-HERE.pdf`.
+Only the generated `site/` directory is served, under the normal viewer access controls.
+For other data roots provision that directory at `KEEPSAKES_DATA_DIR/handbook/site/`.
+Keep all other handbook files outside it. The application has no runtime MkDocs dependency.
+
+Copy [the blank inventory](private-inventory.example.yml) to the private handbook folder
+only if one does not exist. Fill in locations and verification dates there, never secrets.
+Store the recovery locator independently of the Mac.
+
+For each feature update the relevant chapters, update operations guidance when needed,
+run the build and check links, PDF page breaks and offline use. Regenerate illustrations
+with `node tests/albums.cjs --manual` using Playwright and its Chromium browser on the
+module path. It uses a disposable catalog and bundled sample art. Review images before
+staging them. No private catalogs, real screenshots, generated editions or local keys in Git.
+
 ## Run locally
 
 Use Python 3.11 or newer.

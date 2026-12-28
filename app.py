@@ -69,6 +69,9 @@ async def private(request: Request, call_next):
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
             "base-uri 'none'; form-action 'none'"
         )
+        if request.url.path.startswith("/manual/"):
+            # Material embeds its navigation icons as SVG image data.
+            response.headers["Content-Security-Policy"] += "; img-src 'self' data:"
     response.headers.update({
         "Cache-Control": "private, no-store",
         # Chrome suppresses the Origin of form POSTs under no-referrer.
@@ -361,6 +364,21 @@ async def chronology():
         return PlainTextResponse("Catalog unavailable", status_code=503)
     events, unavailable = await asyncio.to_thread(timeline.entries, CATALOG.parent, cards)
     return templates.get_template("timeline.html").render(cards=cards, events=events, unavailable=unavailable)
+
+
+@app.get("/manual/{path:path}", include_in_schema=False)
+async def manual(request: Request, path: str):
+    """Serve only the generated public edition through the normal viewer middleware."""
+    folder = settings.data / "handbook" / "site"
+    if folder.is_symlink() or not (folder / "index.html").is_file():
+        return PlainTextResponse("Manual unavailable. See docs/index.md in the Keepsakes checkout.", status_code=503)
+    if path.startswith("/") or ".." in path.split("/") or "\\" in path:
+        return Response(status_code=404)
+    response = await StaticFiles(directory=folder, html=True).get_response(path or ".", request.scope)
+    if settings.cloud and response.status_code == 200 and response.media_type == "text/html":
+        html = await asyncio.to_thread(Path(response.path).read_text)
+        return HTMLResponse(html.replace("</head>", '<script src="/static/session.js" defer></script></head>', 1))
+    return response
 
 
 @app.get("/auth/check")

@@ -469,7 +469,8 @@ async function check(browser,base,width) {
   try {
     const [port]=await once(server.stdout,'data');
     browser=await chromium.launch();
-    for (const width of [1280,320]) await check(browser,'http://127.0.0.1:'+String(port).trim(),width);
+    if (process.argv.includes('--manual')) await illustrate(browser,'http://127.0.0.1:'+String(port).trim());
+    else for (const width of [1280,320]) await check(browser,'http://127.0.0.1:'+String(port).trim(),width);
   } finally {
     if (browser) await browser.close();
     server.kill();
@@ -477,3 +478,40 @@ async function check(browser,base,width) {
     fs.rmSync(root,{recursive:true,force:true});
   }
 })().catch(e=>{console.error(e);process.exitCode=1;});
+
+// Optional manual illustrations use only the temporary library above.
+async function illustrate(browser,base) {
+  const page = await browser.newPage({viewport:{width:1200,height:940}});
+  page.setDefaultTimeout(5000);
+  await page.route('**/*',route=>new URL(route.request().url()).origin===base?route.continue():route.abort());
+  for (const i of [1,2]) {
+    await page.route(base+'/view/900'+i+'/thumbs/00000000000'+i+'.jpg',route=>route.fulfill({
+      path:path.resolve('static',i===1?'lake.svg':'covers.svg'),contentType:'image/svg+xml'}));
+  }
+  const shot = async (name,selector) => {
+    await page.evaluate(()=>document.fonts.ready);
+    await page.locator(selector).screenshot({path:'docs/assets/'+name+'.png',animations:'disabled'});
+  };
+  const click = name=>page.getByRole('button',{name,exact:true}).click();
+  await page.goto(base+'/');
+  await shot('library','.top');
+  await page.goto(base+'/saved');
+  await page.locator('#ks-results .ks-album-btn').waitFor();
+  await shot('saved','main');
+  await page.goto(base+'/timeline');
+  await page.locator('#personalization:enabled').waitFor();
+  await shot('timeline','.time-controls');
+  await click('Select records');
+  await click('Select all matching records');
+  await click('Review selection');
+  await page.locator('.ks-cover').first().click();
+  await page.getByLabel('New album name').fill('Weekend walks');
+  await shot('tray','.ks-review');
+  await click('Apply to selection');
+  await page.getByText('2 of 2 updated.',{exact:false}).waitFor();
+  await page.goto(base+'/albums');
+  await page.getByText('Weekend walks',{exact:true}).click();
+  await page.locator('#album-grid section').nth(1).waitFor();
+  await shot('album','main');
+  await page.close();
+}

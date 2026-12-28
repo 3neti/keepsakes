@@ -1,0 +1,28 @@
+* {box-sizing:border-box}
+body {margin:auto;max-width:840px;color:#263b34;background:#f3f4ef;font:17px/1.52 system-ui,sans-serif}
+nav,section {background:white;padding:5%;margin:22px auto;border-radius:14px;overflow-wrap:anywhere}
+.label {font:bold .78em system-ui;color:#90552b;letter-spacing:.14em;border-top:3px solid #215240;padding-top:12px}
+.label a {float:right;letter-spacing:normal}
+h1,h2 {color:#194937;font:normal 2.1em/1.12 Georgia,serif;margin:.56em 0}
+h2 {font-size:1.43em;margin-top:.9em}
+p,ul,ol {margin:.68em 0} li {margin:.26em 0}
+a {color:#215240;text-underline-offset:3px} nav a {display:block;border-bottom:1px solid #dae3dc;padding:6px;text-decoration:none}
+nav b {color:#955726;margin-right:1em} nav a:hover {background:#ecf2ef}
+code {font-size:.87em;background:#edf3f0;color:#173f32;white-space:pre-wrap;overflow-wrap:anywhere}
+pre {font-size:.86em;background:#edf3f0;padding:10px;white-space:pre-wrap}
+table {border-collapse:collapse;width:100%;font-size:.93em}
+td,th {border-bottom:1px solid #d4ddd7;padding:.35em .6em;text-align:left;vertical-align:top}
+th {background:#214e40;color:white} td:first-child {width:34%}
+tr:nth-child(even) {background:#f2f6f3}
+img {display:block;margin:0 auto;max-width:100%;max-height:520px;border:1px solid #dce3de;border-radius:7px}
+@page {size:A4;margin:17mm 18mm 19mm; @bottom-left{content:"KEEPSAKES    /    LOCAL LIBRARY";font:8pt sans-serif;color:#50695b} @bottom-right{content:counter(page) "   /   " counter(pages);font:9pt sans-serif;color:#215240}}
+@media print {
+ body {background:white;font:10.5pt/1.38 sans-serif}
+ section,nav {margin:0;padding:0;break-before:page}
+ h1,h2 {break-after:avoid}
+ tr,pre,img {break-inside:avoid}
+ .label a {display:none}
+ nav a::after {content:target-counter(attr(href), page);float:right}
+ a.cross-reference {color:inherit}
+ img {max-height:68mm}
+}

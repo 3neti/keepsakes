@@ -1,0 +1,25 @@
+# Copy to the private handbook directory before filling in. No secrets.
+last_checked:
+library_root:
+source_checkout:
+login:
+  provider:
+  account_hint:
+  authenticator_label:
+  offline_codes_location:
+  independent_identity_backup_location:
+storage:
+  provider:
+  team_hint:
+  bucket:
+  region:
+  media_read_credential_file:
+  backup_credential_file:
+  last_remote_inventory:
+recovery:
+  snapshot_receipt:
+  protected_identity_file:
+  independent_key_location:
+  passphrase_record_location:
+  last_restore_rehearsal:
+archives: []  # One entry per collection with source, backup, key location and verification date.

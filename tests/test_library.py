@@ -47,6 +47,23 @@ links = { Photos = "photos" }
         self.catalog.unlink()
         self.assertIn("No collections configured", (await self.client.get("/")).text)
 
+    async def test_manual_serves_only_generated_edition(self):
+        root = self.catalog.parent
+        self.enterContext(patch.object(app.settings, "data", root))
+        self.assertEqual((await self.client.get("/manual/")).status_code, 503)
+        site = root / "handbook/site"
+        (site / "emergency").mkdir(parents=True)
+        private = site.parent / "private-inventory.yml"
+        private.write_text("private")
+        (site / "index.html").write_text("<head></head><p>Guide</p>")
+        (site / "emergency/index.html").write_text("Emergency")
+        (site / "link.html").symlink_to(private)
+        self.assertIn("/manual/emergency/", (await self.client.get("/")).text)
+        self.assertIn("Guide", (await self.client.get("/manual/")).text)
+        self.assertEqual((await self.client.get("/manual/emergency/")).text, "Emergency")
+        for path in ("private-inventory.yml", "%2e%2e/private-inventory.yml", "link.html"):
+            self.assertEqual((await self.client.get("/manual/" + path)).status_code, 404)
+
     async def test_rejects_external_and_unlisted_requests(self):
         for header in [{"host": "example.org"}, {"sec-fetch-site": "cross-site"}]:
             self.assertEqual((await self.client.get("/", headers=header)).status_code, 403)

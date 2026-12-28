@@ -1,0 +1,37 @@
+site_name: Keepsakes • Field guide
+theme:
+  name: material
+  font: false
+  icon:
+    logo: material/book-open-page-variant-outline
+  features:
+    - navigation.footer
+    - navigation.expand
+plugins: []
+extra:
+  generator: false
+extra_css:
+  - assets/guide.css
+markdown_extensions:
+  - tables
+  - fenced_code
+  - admonition
+nav:
+  - Start here: index.md
+  - User manual:
+      - Getting started: user-manual/index.md
+      - Collections and timeline: user-manual/collections.md
+      - Redemptions and Riders: user-manual/redemptions.md
+      - Saved pages and filters: user-manual/personalization.md
+      - Selection tray: user-manual/selection-tray.md
+      - Albums and slideshows: user-manual/albums.md
+      - People, places and stories: user-manual/stories.md
+      - FAQ and glossary: user-manual/reference.md
+  - Owner's handbook:
+      - Architecture and files: owners-handbook/index.md
+      - Credentials: owners-handbook/credential-locations.md
+      - DigitalOcean Spaces: owners-handbook/digitalocean.md
+      - Backup and recovery: owners-handbook/backups.md
+      - New Mac: owners-handbook/installation.md
+      - Troubleshooting: owners-handbook/troubleshooting.md
+  - Emergency guide: emergency/index.md

@@ -1,0 +1,11 @@
+:root,[data-md-color-scheme=default] {
+  --md-primary-fg-color:#214e40; --md-accent-fg-color:#975125;
+  --md-default-bg-color:#fffef9; --md-default-fg-color:#232e29;
+  --md-text-font:system-ui; --md-code-font:monospace;
+}
+.md-typeset h1,.md-typeset h2 {font-family:Georgia,serif;color:#214e40}
+.md-typeset h1 {letter-spacing:-.035em}
+.md-typeset img {border:1px solid #d2ded9;border-radius:12px}
+.md-typeset code {overflow-wrap:anywhere}
+.md-typeset .guide-links {display:flex;flex-wrap:wrap;gap:.6rem;font-size:.72rem;margin-bottom:1.4rem}
+.guide-links a {padding:.34rem .7rem;border-radius:2rem;background:#e7efe9}
