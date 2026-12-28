@@ -162,7 +162,29 @@ async function check(browser,base,width) {
   await page.getByText('Mixed tray',{exact:true}).click();
   await page.locator('#album-grid section').nth(1).waitFor();
   assert.deepEqual(await page.locator('#album-grid small').allTextContents(),['Collection 2','Collection 1']);
-  await page.locator('#album-grid section').last().getByText('Album cover').waitFor();
+  const cards = page.locator('#album-grid section');
+  await cards.last().getByText('Album cover').waitFor();
+  await cards.first().getByText('Set cover',{exact:true}).click();
+  await cards.first().getByText('Album cover').waitFor();
+  if (width>500) {
+    await cards.first().locator('.ks-album-grip').dragTo(cards.last());
+    await cards.last().getByText('Album cover').waitFor();
+    assert.deepEqual(await page.locator('#album-grid small').allTextContents(),['Collection 1','Collection 2']);
+  }
+  await click('Use automatic cover');
+  await page.getByRole('button',{name:'Set cover',exact:true}).nth(1).waitFor();
+  assert.equal(await page.locator('.ks-cover-label').count(),0);
+  await click('Slideshow');
+  const caption = page.locator('.ks-playback span');
+  await caption.waitFor();
+  assert.match(await caption.innerText(),/^1 \/ 2/);
+  await click('Pause');
+  await page.keyboard.press('ArrowRight');
+  await caption.filter({hasText:'2 / 2'}).waitFor();
+  await click('Play');
+  await caption.filter({hasText:'1 / 2'}).waitFor({timeout:8000});
+  await page.locator('.pswp__button--close').click();
+  await page.locator('.pswp').waitFor({state:'detached'});
   await click('Delete album');
   await dialog.getByRole('button',{name:'Delete album'}).click();
   await page.getByRole('button',{name:'New album'}).waitFor();

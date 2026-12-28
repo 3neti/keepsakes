@@ -15,12 +15,13 @@ import timeline
 class AlbumEdit(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     pages: list[PageRef] = Field(default_factory=list, max_length=100)
-    action: Literal["list", "show", "create", "rename", "delete", "add", "remove", "earlier", "later", "add-many"]
+    action: Literal["list", "show", "create", "rename", "delete", "add", "remove", "earlier", "later", "add-many", "move", "set-cover", "auto-cover"]
     cover_index: int | None = Field(default=None, ge=0, lt=100)
     cover_thumb: str = Field(default="", max_length=1024)
     album: str = Field(default="", max_length=32)
     version: str = Field(default="", max_length=32)
     name: str = Field(default="", max_length=80)
+    target: str = Field(default="", max_length=32)
     member: str = Field(default="", max_length=32)
     port: int = 0
     path: str = Field(default="", max_length=1024)
@@ -54,6 +55,23 @@ def selected_cover(root, cards, edit, batch):
     if not valid or not source:
         raise HTTPException(400, "Unavailable cover")
     return key, source["identity"], thumb.removeprefix(source["url"])
+
+
+def album_previews(root, cards, members):
+    events, _ = timeline.entries(root, cards) if members else ([], [])
+    previews = {event["url"]: event for event in events}
+    if any("pay-codes/" in row["path"] for row in members):
+        data = redeemers.directory(root, cards)
+        if data:
+            try:
+                items = riders.gallery(root, cards, data)["items"]
+            except (OSError, ValueError, KeyError, TypeError):
+                items = []
+            for item in items:
+                if item.get("image"):
+                    for use in item["uses"]:
+                        previews.setdefault(use["url"], {"thumb": item["image"], "large": item["full"]})
+    return previews
 
 
 def albums(root, cards, edit, data=None):
@@ -97,14 +115,13 @@ def manage(db, root, cards, edit):
         pages = db.execute("SELECT album,collection,path FROM album_pages ORDER BY position").fetchall()
         pinned = db.execute("SELECT * FROM album_covers").fetchall()
         db.commit()
-        events, _ = timeline.entries(root, cards)
-        previews = {event["url"]: event["thumb"] for event in events if event["thumb"]}
+        previews = album_previews(root, cards, pages)
         urls = {card["identity"]: card["url"] for card in cards}
         covers = {}
         for member in pages:
             url = urls.get(member["collection"], "") + member["path"]
-            if url in previews:
-                covers.setdefault(member["album"], previews[url])
+            if previews.get(url, {}).get("thumb"):
+                covers.setdefault(member["album"], previews[url]["thumb"])
         for pin in pinned:
             if pin["source"] in urls:
                 covers[pin["album"]] = urls[pin["source"]] + pin["preview"]
@@ -153,13 +170,36 @@ def manage(db, root, cards, edit):
                        (identity, member["id"], source, preview))
         if batch and not changed and not cover:
             return dict(id=identity, version=edit.version, changed=0)
-    if action in {"earlier", "later", "remove"}:
+    if action == "auto-cover":
+        db.execute("DELETE FROM album_covers WHERE album=?", (identity,))
+    if action == "set-cover":
+        member = db.execute("SELECT * FROM album_pages WHERE album=? AND id=?",
+                            (identity, edit.member)).fetchone()
+        if member is None:
+            raise HTTPException(404)
+        card = next((c for c in cards if c["identity"] == member["collection"]), None)
+        page_key(root, card, member["path"])
+        preview = album_previews(root, cards, [member]).get(card["url"] + member["path"], {})
+        thumb = preview.get("thumb", "")
+        source = next((c for c in cards if thumb.startswith(c["url"])), None)
+        if not source:
+            raise HTTPException(400, "Unavailable cover")
+        db.execute("INSERT OR REPLACE INTO album_covers VALUES (?,?,?,?)",
+                   (identity, member["id"], source["identity"], thumb.removeprefix(source["url"])))
+    if action in {"earlier", "later", "remove", "move"}:
         rows = db.execute("SELECT id,position FROM album_pages WHERE album=? ORDER BY position",
                           (identity,)).fetchall()
         index = next((i for i, row in enumerate(rows) if row["id"] == edit.member), None)
         if index is None:
             raise HTTPException(404)
-        if action == "remove":
+        if action == "move":
+            target = next((i for i, row in enumerate(rows) if row["id"] == edit.target), None)
+            if target is None:
+                raise HTTPException(404)
+            rows.insert(target, rows.pop(index))
+            db.executemany("UPDATE album_pages SET position=? WHERE album=? AND id=?",
+                           [(i, identity, row["id"]) for i, row in enumerate(rows, 1)])
+        elif action == "remove":
             db.execute("DELETE FROM album_pages WHERE album=? AND id=?", (identity, edit.member))
         else:
             other = index + (-1 if action == "earlier" else 1)
@@ -173,8 +213,7 @@ def manage(db, root, cards, edit):
 
 def describe(root, cards, album, members, pin=None):
     catalog = {card["identity"]: card for card in cards}
-    events, _ = timeline.entries(root, cards) if members else ([], [])
-    previews = {event["url"]: event for event in events}
+    previews = album_previews(root, cards, members)
     items = []
     for row in members:
         card = catalog.get(row["collection"])
@@ -189,4 +228,4 @@ def describe(root, cards, album, members, pin=None):
         items.append(dict(id=row["id"], title=row["title"], url=url, thumb=thumb, cover=pinned,
                           large=event.get("large", "") if thumb == event.get("thumb") else "",
                           collection=card["title"] if card else "Unavailable collection"))
-    return dict(id=album["id"], name=album["name"], version=album["version"], items=items)
+    return dict(id=album["id"], name=album["name"], version=album["version"], pinned=bool(pin), items=items)

@@ -133,6 +133,19 @@
     status.classList.toggle('ks-empty', !album.items.length);
     status.textContent = album.items.length ? album.items.length + (album.items.length === 1 ? ' page' : ' pages') :
       'Open the Timeline, Saved or an archive page and choose + Album to add a page.';
+    let dragged;
+    const photos = album.items.filter(item => item.url && item.thumb);
+    if (photos.length) {
+      const play = control(tools,'Slideshow',async () => {
+        const {playAlbum} = await import('./media.js');
+        await playAlbum(grid,play);
+      });
+      play.title = 'Play ' + photos.length + ' previews in album order';
+    }
+    if (album.pinned) control(tools,'Use automatic cover',async () => {
+      await api('auto-cover',key);
+      await render();
+    });
     control(tools,'Rename',()=>editName(album));
     control(tools,'Delete album',()=>confirmChange('Delete this album?',
       'Only this album and its links will be removed. Original pages, favorites and notes will stay in the library.',
@@ -141,13 +154,49 @@
       const card = add(grid,'section');
       const link = add(card,item.url ? 'a' : 'div','',item.url ? {href:item.url} : {});
       window.KeepsakeUI.mediaLink(link, item);
+      if (item.thumb && item.url) link.dataset.albumPreview = 'true';
       if (item.thumb) add(link,'img','',{src:item.thumb,loading:'lazy',alt:''});
       add(link,'small',item.collection);
       add(link,'h2',item.title);
-      if (item.cover) add(link,'span','Album cover',{className:'ks-marks'});
+      if (item.cover) {
+        card.classList.add('ks-album-cover');
+        add(link,'span','Album cover',{className:'ks-cover-label'});
+      }
       if (!item.url) add(link,'p','Source page unavailable');
       const row = add(card,'div','',{className:'ks-album-actions'});
+      if (album.items.length > 1) {
+        const grip = add(row,'span','⠿ ' + (index+1),{className:'ks-album-grip',draggable:true,title:'Drag to reorder'});
+        grip.ondragstart = event => {
+          dragged = item;
+          event.dataTransfer.effectAllowed = 'move';
+          event.dataTransfer.setData('text/plain','Move album page');
+        };
+        grip.ondragend = () => { dragged = null; };
+        card.ondragover = event => {
+          if (!dragged || dragged === item) return;
+          event.preventDefault();
+          card.classList.add('ks-drop');
+        };
+        card.ondragleave = () => card.classList.remove('ks-drop');
+        card.ondrop = async event => {
+          event.preventDefault();
+          card.classList.remove('ks-drop');
+          const source = dragged;
+          dragged = null;
+          if (!source || source === item) return;
+          try {
+            await api('move',{...key,member:source.id,target:item.id});
+            await render();
+            grid.querySelectorAll('section')[index]?.querySelector('a')?.focus();
+          } catch (error) { status.textContent = error.message; }
+        };
+      }
       if (item.url) {
+        if (item.thumb && !item.cover) control(row,'Set cover',async () => {
+          await api('set-cover',{...key,member:item.id});
+          await render();
+          grid.querySelector('.ks-album-cover a')?.focus();
+        });
         const [, , port, ...parts] = item.url.split('/');
         window.KeepsakePeople?.button(row, {port:Number(port),path:parts.join('/'),title:item.title});
         window.KeepsakePlaces?.button(row, {port:Number(port),path:parts.join('/'),title:item.title});

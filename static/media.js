@@ -1,4 +1,45 @@
-export async function openGallery(items, selected, returnFocus) {
+export async function playAlbum(grid, opener) {
+  const images = Array.from(grid.querySelectorAll('a[data-media]'), libraryEntry).filter(Boolean);
+  if (!images.length) throw Error('No album images are available.');
+  await openGallery(images, images[0], opener, true);
+}
+
+function slideshow(viewer, bar, size) {
+  const toggle = document.createElement('button');
+  toggle.type = 'button';
+  toggle.hidden = size < 2;
+  bar.append(toggle);
+  let playing = size > 1, timer;
+  function schedule() {
+    clearTimeout(timer);
+    toggle.textContent = playing ? 'Pause' : 'Play';
+    if (playing) timer = setTimeout(() => viewer.goTo((viewer.currIndex + 1) % size), 5000);
+  }
+  function pause() {
+    playing = false;
+    schedule();
+  }
+  function visibility() {
+    if (document.hidden) pause();
+  }
+  toggle.onclick = () => {
+    playing = !playing;
+    schedule();
+  };
+  viewer.on('change',schedule);
+  viewer.on('close',pause);
+  viewer.on('destroy',() => {
+    clearTimeout(timer);
+    document.removeEventListener('visibilitychange',visibility);
+    window.removeEventListener('hashchange',leave);
+  });
+  const leave = () => viewer.close();
+  document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('hashchange',leave);
+  schedule();
+}
+
+export async function openGallery(items, selected, returnFocus, autoplay = false) {
   const {default: PhotoSwipe} = await import('./photoswipe/photoswipe.esm.min.js');
   if (!selected.img.isConnected) return;
   const opener = returnFocus || selected.link || selected.img;
@@ -57,6 +98,10 @@ export async function openGallery(items, selected, returnFocus) {
         organize.type = 'button';
         organize.textContent = 'Organize';
         bar.append(caption, action, organize);
+        if (autoplay) {
+          bar.classList.add('ks-playback');
+          slideshow(viewer,bar,slides.length);
+        }
         const updateMark = () => {
           const item = slides[viewer.currIndex];
           const personal = window.KeepsakePersonal;
@@ -70,11 +115,11 @@ export async function openGallery(items, selected, returnFocus) {
         viewer.on('destroy', () => document.removeEventListener('ks-badges', updateMark));
         viewer.on('change', () => {
           const item = slides[viewer.currIndex];
-          caption.textContent = item.alt;
+          caption.textContent = autoplay ? (viewer.currIndex+1) + ' / ' + slides.length + ' · ' + item.alt : item.alt;
           caption.title = item.alt;
           const personal = window.KeepsakePersonal;
           const pages = personal?.sources(item.link, sourcePage(item)) || [];
-          organize.hidden = !pages.length;
+          organize.hidden = autoplay || !pages.length;
           updateMark();
           action.hidden = pages.length > 1;
           organize.onclick = () => {
@@ -91,6 +136,10 @@ export async function openGallery(items, selected, returnFocus) {
   });
   viewer.on('destroy', () => opener.focus({preventScroll: true}));
   viewer.init();
+  if (autoplay && document.fullscreenEnabled && viewer.element?.requestFullscreen) {
+    // The viewport overlay also works where native fullscreen is restricted.
+    viewer.element.requestFullscreen().catch(() => {});
+  }
   window.KeepsakePersonal?.refreshBadges();
 }
 
@@ -126,8 +175,9 @@ function libraryEntry(link) {
   const src = localMedia(link.dataset.full || link.dataset.media || photo);
   if (!src || !/\.(?:jpg|jpeg|png|webp)$/i.test(src.pathname)) return;
   const port = url => url.pathname.split('/')[2];
-  if (port(src) !== port(thumb) || (!tile && port(detail) !== port(thumb))) return;
-  const title = tile ? img.alt : link.innerText.trim().replace(/\s+/g, ' ') || img.alt;
+  const albumPreview = link.matches('#album-grid a[data-album-preview]');
+  if (port(src) !== port(thumb) || (!tile && !albumPreview && port(detail) !== port(thumb))) return;
+  const title = albumPreview ? link.querySelector('h2').textContent : tile ? img.alt : link.innerText.trim().replace(/\s+/g, ' ') || img.alt;
   const date = tile?.querySelector('.rider-body > small:last-of-type')?.textContent;
   const preview = group === 'Destinations' || group === 'Splashes' || src.pathname.includes('/previews/') ||
     (!group && src.pathname === thumb.pathname);

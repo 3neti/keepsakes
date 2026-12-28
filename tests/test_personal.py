@@ -146,6 +146,22 @@ search="site/search/search_index.json"
         self.client.headers["Origin"] = "https://example.org"
         await self.album("delete", expected=403, album=result["id"], version=result["version"])
 
+    async def test_album_move_preserves_intervening_order_and_checks_version(self):
+        pages = []
+        for i in range(4):
+            (self.root / f"site/{i}").mkdir()
+            (self.root / f"site/{i}/index.html").touch()
+            pages.append(dict(port=8101, path=f"{i}/", title=str(i)))
+        album = await self.album("create", name="Reorder", pages=pages)
+        key = dict(album=album["id"], version=album["version"])
+        members = (await self.album("show", album=album["id"]))["items"]
+        await self.album("move", expected=404, member=members[0]["id"], target="missing", **key)
+        await self.album("set-cover", expected=400, member=members[0]["id"], **key)
+        await self.album("move", member=members[0]["id"], target=members[3]["id"], **key)
+        await self.album("move", expected=409, member=members[1]["id"], target=members[0]["id"], **key)
+        shown = await self.album("show", album=album["id"])
+        self.assertEqual([item["title"] for item in shown["items"]], ["1", "2", "3", "0"])
+
     async def test_album_cover_follows_first_preview_and_order(self):
         self.catalog.write_text(self.catalog.read_text().replace('label=""',
             'label=""\ntimeline={kind="album",source="sample.json"}'))
@@ -163,6 +179,12 @@ search="site/search/search_index.json"
         self.assertEqual((await self.album("list"))[0]["thumb"], "/view/8101/thumbs/000000000001.jpg")
         second = (await self.album("show", album=key))["items"][1]
         await self.album("earlier", album=key, member=second["id"], version=result["version"])
+        self.assertEqual((await self.album("list"))[0]["thumb"], second["thumb"])
+        shown = await self.album("show", album=key)
+        selected = shown["items"][1]
+        result = await self.album("set-cover", album=key, member=selected["id"], version=shown["version"])
+        self.assertEqual((await self.album("list"))[0]["thumb"], selected["thumb"])
+        await self.album("auto-cover", album=key, version=result["version"])
         self.assertEqual((await self.album("list"))[0]["thumb"], second["thumb"])
         album = await self.album("show", album=key)
         first = album["items"][1]

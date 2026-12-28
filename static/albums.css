@@ -107,3 +107,9 @@
   .reading-story nav { order:1; width:100%; justify-content:space-between }
   .reading-story nav select { flex:1 }
 }
+
+#album-grid .ks-album-cover { border-color:#b4832d }
+.ks-cover-label { display:inline-block; font:600 13px system-ui; color:#714500; background:#fff0c2; padding:5px 10px; border-radius:12px; margin-bottom:10px }
+.ks-album-grip { cursor:grab; padding:7px 10px; border-radius:9px; background:#e7ede5; color:#214e40; font-weight:600; user-select:none }
+#album-grid .ks-drop { outline:3px dashed #214e40; outline-offset:2px }
+#ks-albums #album-tools .ks-album-btn:first-of-type { background:#214e40; color:white }

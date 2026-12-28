@@ -29,3 +29,6 @@ main a[data-media] img { cursor:zoom-in }
   .pswp .pswp__archive:has(button:not([hidden])) { flex-wrap:wrap; gap:5px }
   .pswp__archive:has(button:not([hidden])) span { flex-basis:100%; text-align:center; -webkit-line-clamp:2 }
 }
+
+.pswp .ks-playback button { min-width:76px }
+.pswp .ks-playback span { font-variant-numeric:tabular-nums }
