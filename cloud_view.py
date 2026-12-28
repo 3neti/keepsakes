@@ -29,6 +29,11 @@ class Collection:
         if (search.parts[-2:] != ("search", "search_index.json") or self.site == root
                 or not self.site.is_relative_to(root) or not (self.site / "index.html").is_file()):
             raise ValueError("Expected a dedicated published site directory")
+        if card.get("herd_site"):
+            if not settings.herd or self.site.name != "site":
+                raise ValueError("Expected a private Herd site")
+            self.paths = {}
+            return
         self.paths = json.loads(inside(root, card["identity"]).read_text())
         if not self.paths:
             return

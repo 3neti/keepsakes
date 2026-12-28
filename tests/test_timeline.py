@@ -103,3 +103,52 @@ timeline={kind="album", source="private-manifest.json"}
         self.assertEqual(timeline.entries(self.root, [self.card]), ([], ["Album"]))
         with self.assertRaises(ValueError):
             timeline.inside(self.root, "../outside")
+
+class PairedTests(unittest.IsolatedAsyncioTestCase):
+    async def test_herd_only_routes_and_map(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            catalog = root / "library.toml"
+            catalog.write_text("""[[collection]]
+title="Paired"
+label="Claims"
+description="Example"
+port=8775
+herd_site=true
+index="paths.json"
+search="site/search/search_index.json"
+timeline={kind="paired",source="events.json"}
+""")
+            self.enterContext(patch.object(app, "CATALOG", catalog))
+            self.enterContext(patch.object(app.settings, "catalog", catalog))
+            self.assertEqual(app.read_catalog(catalog), [])
+            self.enterContext(patch.object(app.settings, "herd", True))
+            card, = app.read_catalog(catalog, counts=False)
+            site = root/"site"
+            (site/"search").mkdir(parents=True)
+            (site/"search/search_index.json").write_text("{}")
+            (site/"index.html").write_text("<head></head>")
+            (site/"private").symlink_to(catalog)
+            points, records = {}, []
+            for source in ("primary", "commercial"):
+                route = source + "/redemptions/claim-000001/"
+                (site/route).mkdir(parents=True)
+                (site/route/"index.html").write_text("<article>" + source + "</article>")
+                records.append(dict(source=source, reference="claim-000001", status="prepared",
+                                    attempted_at="2026-01-01T00:00:00Z"))
+                points[route] = [10.123, 20]
+            def save():
+                (root/"events.json").write_text(json.dumps(dict(records=records, points=points)))
+                timeline.save(root, card, timeline.build(root, card))
+            save()
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app.app),
+                                         base_url=app.settings.origin) as client:
+                report = await client.get("/map")
+                for route in points:
+                    url = card["url"] + route
+                    self.assertIn(url, report.text)
+                    self.assertIn(route.split("/")[0], (await client.get(url)).text)
+                self.assertEqual((await client.get(card["url"] + "private")).status_code, 404)
+            points[route] = [10.123456, 20]
+            with self.assertRaises(ValueError):
+                save()

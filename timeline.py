@@ -10,10 +10,10 @@ from zoneinfo import ZoneInfo
 
 CATEGORIES = dict(photos="Photograph", videos="Video", signatures="Signature",
                   mosaic="Mosaic", screens="Screenshot", chats="Conversation", review="Needs review")
-KINDS = {"album", "claims", "vouchers"}
-ROUTE = re.compile(r"(?:item/[0-9a-f]{12}|redemptions/claim-\d+|vouchers/v\d+)/")
+KINDS = {"album", "claims", "vouchers", "paired"}
+ROUTE = re.compile(r"(?:item/[0-9a-f]{12}|(?:(?:primary|commercial)/)?redemptions/claim-\d+|vouchers/v\d+)/")
 THUMB = re.compile(r"(?:thumbs/[0-9a-f]{12}\.jpg|images/thumbnails/[0-9a-f]{64}\.jpg|"
-                   r"assets/pay-code-\d+/claim-\d+/[a-z-]+-preview\.png)")
+                   r"(?:(?:primary|commercial)/)?assets/pay-code-\d+/claim-\d+/[a-z-]+-preview\.png)")
 
 
 def inside(root, relative):
@@ -47,6 +47,17 @@ def claims(records):
         ref = row["reference"]
         yield dict(date=stamp, basis="Completed" if complete else "Attempted", title=ref,
                    path=f"redemptions/{ref}/", image="", status=row["status"])
+
+
+def paired_claims(records):
+    for record in records:
+        source = record["source"]
+        if source not in ("primary", "commercial"):
+            raise ValueError("Unknown claim source")
+        item = next(claims([record]))
+        item["path"] = source + "/" + item["path"]
+        item["title"] = source.title() + " · " + item["title"]
+        yield item
 
 
 def vouchers(document):
@@ -83,6 +94,8 @@ def build(root, card):
         records = album(json.loads(source))
     elif kind == "claims":
         records = claims(json.loads(source)["records"])
+    elif kind == "paired":
+        records = paired_claims(json.loads(source)["records"])
     elif kind == "vouchers":
         records = vouchers(source)
     else:
@@ -118,8 +131,22 @@ def index_path(root, card):
 def save(root, card, rows):
     path = index_path(root, card)
     path.parent.mkdir(mode=0o700, exist_ok=True)
+    metadata = dict(identity=card["identity"], source=card["timeline"])
+    if card["timeline"]["kind"] == "paired":
+        points = json.loads(inside(root, card["timeline"]["source"]).read_text())["points"]
+        if points.keys() - {row["path"] for row in rows}:
+            raise ValueError("Missing mapped claim")
+        for pair in points.values():
+            if len(pair) != 2 or any(type(n) not in (float, int) or not -limit <= n <= limit
+                                     or n != round(n, 3) for n, limit in zip(pair, (90, 180))):
+                raise ValueError("Expected approximate coordinates")
+        write_index(path.with_suffix(".locations.json"), dict(metadata, points=points))
+    write_index(path, dict(metadata, events=rows))
+
+
+def write_index(path, data):
     with tempfile.NamedTemporaryFile("w", dir=path.parent, delete=False) as tmp:
-        json.dump(dict(identity=card["identity"], source=card["timeline"], events=rows), tmp)
+        json.dump(data, tmp)
     os.replace(tmp.name, path)
 
 
@@ -176,7 +203,7 @@ def locations(root, cards):
 if __name__ == "__main__":
     import app
     os.umask(0o077)
-    for card in app.read_catalog(app.CATALOG, counts=False):
+    for card in app.read_catalog(app.CATALOG, counts=False, include_herd=True):
         if card["timeline"]:
             rows = build(app.CATALOG.parent, card)
             save(app.CATALOG.parent, card, rows)

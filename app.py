@@ -113,12 +113,17 @@ def presentation(options, links):
                 sections=links if navigation == "sections" else {})
 
 
-def read_catalog(path, *, counts=True):
+def read_catalog(path, *, counts=True, include_herd=False):
     cards = []
     if not path.exists():
         return cards
     config = tomllib.loads(path.read_text())
     for row in config["collection"]:
+        herd_site = row.get("herd_site", False)
+        if type(herd_site) is not bool:
+            raise ValueError("Invalid Herd flag")
+        if herd_site and not (settings.herd or include_herd):
+            continue
         port = row["port"]
         if (type(port) is not int or port == PORT or not 1024 <= port <= 65535
                 or any(card["port"] == port for card in cards)):
@@ -144,7 +149,7 @@ def read_catalog(path, *, counts=True):
                              if key.startswith(row.get("prefix", ""))})
         except (OSError, ValueError, AttributeError, TypeError):
             pass
-        cards.append(dict(identity=row["index"], manifest=row.get("manifest"),
+        cards.append(dict(herd_site=herd_site, identity=row["index"], manifest=row.get("manifest"),
                           key_file=row.get("key_file"), objects=row.get("objects"),
                           title=row["title"], description=row["description"],
                           label=row["label"], links=links, count=count,
@@ -196,6 +201,17 @@ if settings.cloud and not settings.herd:
         raise ValueError("Configure at least one collection")
 
 
+def local_online(card):
+    if not card.get("herd_site"):
+        return viewer_online(card["port"])
+    from cloud_view import Collection
+    try:
+        Collection(settings, card)
+        return True
+    except (ValueError, OSError):
+        return False
+
+
 def library_counts(data):
     file = data / "personal.sqlite3"
     sections = ("people", "places", "albums", "stories")
@@ -240,7 +256,7 @@ async def library():
     if settings.cloud and not settings.herd:
         statuses = [card["port"] in collections for card in cards]
     else:
-        statuses = await asyncio.gather(*(asyncio.to_thread(viewer_online, c["port"]) for c in cards))
+        statuses = await asyncio.gather(*(asyncio.to_thread(local_online, c) for c in cards))
     for card, online in zip(cards, statuses):
         card["online"] = online
     day, counts = await asyncio.gather(
@@ -253,7 +269,7 @@ async def library():
 def memory_map():
     try:
         cards = [card for card in read_catalog(CATALOG, counts=False)
-                 if (card["timeline"] or {}).get("kind") == "album"]
+                 if (card["timeline"] or {}).get("kind") in {"album", "paired"}]
     except (OSError, KeyError, ValueError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
     groups, unavailable = timeline.locations(CATALOG.parent, cards)
@@ -398,18 +414,26 @@ async def search(request: Request):
 async def view(port: int, path: str, request: Request):
     """Relay only configured local viewers. Never forward credentials or redirects."""
     try:
-        displays = {c["port"]: c["presentation"] for c in read_catalog(CATALOG, counts=False)}
+        cards = {c["port"]: c for c in read_catalog(CATALOG, counts=False)}
     except (ValueError, OSError, KeyError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
-    if (port not in displays
+    if (port not in cards
             or any(part in {".", ".."} for part in path.split("/"))
             or not re.fullmatch(r"[\w./ -]*", path) or path.startswith("/")):
         return PlainTextResponse("Unknown collection or path", status_code=404)
-    if settings.cloud and not settings.herd:
-        if port not in collections:
-            return Response(status_code=404)
-        response = await asyncio.to_thread(collections[port].response, path, request,
-                                           partial(decorate, display=displays[port]))
+    if cards[port].get("herd_site") or (settings.cloud and not settings.herd):
+        if cards[port].get("herd_site"):
+            from cloud_view import Collection
+            try:
+                collection = Collection(settings, cards[port])
+            except (ValueError, OSError):
+                return Response(status_code=404)
+        else:
+            if port not in collections:
+                return Response(status_code=404)
+            collection = collections[port]
+        response = await asyncio.to_thread(collection.response, path, request,
+                                           partial(decorate, display=cards[port]["presentation"]))
         response.headers["Content-Security-Policy"] = VIEW_POLICY
         return response
     headers = {"Accept-Encoding": "identity"}
@@ -442,7 +466,7 @@ async def view(port: int, path: str, request: Request):
             and out.get("content-type", "").startswith("text/html") and "content-encoding" not in out):
         content = b"".join([chunk async for chunk in chunks()])
         out.pop("content-length", None)
-        return Response(decorate(content, displays[port]), headers=out)
+        return Response(decorate(content, cards[port]["presentation"]), headers=out)
     return StreamingResponse(chunks(), status_code=upstream.status_code, headers=out)
 
 

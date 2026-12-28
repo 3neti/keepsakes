@@ -81,7 +81,7 @@
       group.disabled=true;
       menu.add(group);
     }
-    status.textContent=items.reduce((sum,p)=>sum+p.count,0)+' photos shown · '+items.length+' of '+points.length+' locations';
+    status.textContent=items.reduce((sum,p)=>sum+p.count,0)+' memories shown · '+items.length+' of '+points.length+' locations';
     draw();
   }
   function reset() { fit(); select(points); }
@@ -142,6 +142,6 @@
     cities=data.cities;
     if (width) draw();
   } catch {
-    document.querySelector('.map-note').textContent='Offline geography unavailable. Photo locations are still selectable.';
+    document.querySelector('.map-note').textContent='Offline geography unavailable. Memory locations are still selectable.';
   }
 })();

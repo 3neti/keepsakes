@@ -85,7 +85,7 @@
         if (place) add(heading,'a',label+' →',{href:'/places#'+place.id});
         else {
           add(heading,'span',label);
-          control(heading,'Name this location',()=>choose({pin},'Associate all photos at this approximate GPS position with one place.'));
+          control(heading,'Name this location',()=>choose({pin},'Associate all memories at this approximate GPS position with one place.'));
         }
       });
     } catch (error) { document.querySelector('#map-status').textContent=error.message; }

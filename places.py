@@ -30,7 +30,7 @@ def pin_id(point):
 
 
 def mapped(root, cards, pin):
-    photos = [c for c in cards if (c.get("timeline") or {}).get("kind") == "album"]
+    photos = [c for c in cards if (c.get("timeline") or {}).get("kind") in {"album", "paired"}]
     groups, _ = timeline.locations(root, photos)
     return next((items for point, items in groups.items() if pin_id(point) == pin), [])
 

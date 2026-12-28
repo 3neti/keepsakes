@@ -19,7 +19,7 @@
   <a href="/calendar">Calendar</a><a href="/">Collections</a><a href="/places">Places</a> <a href="/people">People</a><a href="/timeline">Timeline</a>
 </div></header>
 <main class="wrap atlas">
-  <div class="top"><div><p class="eyebrow">Photo locations · Offline</p><h1>Memory Map</h1></div>
+  <div class="top"><div><p class="eyebrow">Memory locations · Offline</p><h1>Memory Map</h1></div>
   <span>{{ count }} mapped memories · {{ groups|length }} approximate locations</span></div>
   {% if unavailable %}<p>Location index unavailable for {{ unavailable|join(', ') }}.</p>{% endif %}
   {% if groups %}
@@ -30,8 +30,8 @@
     {% for point, items in groups.items() %}<option value="{{ loop.index0 }}">{{ loop.index }} · {{ items[0].date[:10] or 'Undated' }} ({{ items|length }})</option>{% endfor %}
     </select></label>
   </div>
-  <canvas id="atlas" aria-label="Photo locations. Use the location menu to select a pin."></canvas>
-  <p class="map-note">Select a pin to see its photos. Drag to pan. Numbers count memories. GPS rounded to 0.001°. Geography by Natural Earth.</p>
+  <canvas id="atlas" aria-label="Memory locations. Use the location menu to select a pin."></canvas>
+  <p class="map-note">Select a pin to see its memories. Drag to pan. Numbers count memories. GPS rounded to 0.001°. Geography by Natural Earth.</p>
   <p role="status" id="map-status"></p>
   {% from "memory.html" import memory %}
   {% for point, items in groups.items() %}
@@ -41,6 +41,6 @@
   </section>
   {% endfor %}
   {% else %}<p>No mapped memories available.</p>{% endif %}
-  <p>Only photographs with indexed GPS metadata appear here. Map screenshots alone do not provide coordinates.</p>
+  <p>Photos and claims with indexed GPS data appear here. Map screenshots alone do not provide coordinates.</p>
 </main>
 </body></html>

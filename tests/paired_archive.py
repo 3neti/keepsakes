@@ -5,9 +5,7 @@ import http.server
 import io
 import json
 import os
-import re
 from pathlib import Path
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -62,12 +60,8 @@ def fixture(source):
     return result
 
 
-def prefix(nav, source):
-    if isinstance(nav, list):
-        return [prefix(item, source) for item in nav]
-    if isinstance(nav, dict):
-        return {k: prefix(v, source) for k,v in nav.items()}
-    return source+"/"+nav
+sys.path.insert(0, str(HERE.parent))
+import paired
 
 
 def rehearse(root, autoload, viewer):
@@ -81,9 +75,6 @@ def rehearse(root, autoload, viewer):
     require(php(root, "key"))
     receipts, snapshots = {}, {}
     bundle = root/"combined"
-    docs = bundle/"docs"
-    docs.mkdir(parents=True)
-    nav = [{"Synthetic rehearsal": "index.md"}]
     for source in ("primary","commercial"):
         folder = viewer.workspace(root, "synthetic", source, create=True)
         (folder/"archive").mkdir()
@@ -101,42 +92,11 @@ def rehearse(root, autoload, viewer):
         assert snapshot.manifest["package_version"] == "v1.12.84"
         assert len(snapshot.sidecars) == 1
         snapshots[source] = snapshot
-        viewer.generate(snapshot, folder/"viewer", "synthetic", source)
-        cfg = json.loads((folder/"viewer/mkdocs.yml").read_text())
-        nav.append({source.title(): prefix(cfg["nav"], source)})
-        shutil.copytree(folder/"viewer/docs", docs/source)
-        for page in (docs/source).rglob("*.md"):
-            body = page.read_text()
-            body = re.sub(r"^# ", "# "+source.title()+" · ", body, count=1, flags=re.M)
-            if source == "commercial" and page.parent.name in {"pay-codes", "redemptions"}:
-                claim = snapshot.claims.get(page.stem)
-                ref = claim["voucher"] if claim else page.stem
-                if ref in snapshot.pay_codes:
-                    owner = {"1": "A", "2": "B"}[ref.split("-")[-1][0]]
-                    body = body.replace("\n", f"\n\nCommercial group {owner} · archive-local label.\n", 1)
-            page.write_text(body)
-        print(source, snapshot.counts)
-        directory = docs/source/"redeemers/index.md"
-        clean, removed = re.subn(r'<div id="lookup">.*?</div>', "Exact lookup is disabled in this paired preview.",
-                                 directory.read_text(), flags=re.S)
-        assert removed == 1
-        directory.write_text(clean)
     assert len(set.union(*(set(s.pay_codes) for s in snapshots.values()))) == 3
     assert all("claim-000001" in s.claims for s in snapshots.values())
-    for asset in cfg["extra_css"] + cfg["extra_javascript"]:
-        first = docs/"primary"/asset
-        assert first.read_bytes() == (docs/"commercial"/asset).read_bytes()
-        (docs/asset).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(first, docs/asset)
-    (docs/"index.md").write_text("# Synthetic rehearsal\n\n" + "\n\n".join(
-        f"## [{key.title()}]({key}/index.md)\n\n{len(s.claims)} claims · [Integrity]({key}/integrity.md)"
-        for key,s in snapshots.items())+"\n")
-    cfg.update(site_name="Synthetic paired keepsakes", nav=nav)
-    (bundle/"mkdocs.yml").write_text(json.dumps(cfg))
-    require(subprocess.run([sys.executable, "-m", "mkdocs", "build", "--strict"], cwd=bundle,
-                           text=True, capture_output=True))
-    for s in snapshots.values():
-        viewer.check_contact_privacy(s, bundle)
+    paired.build(bundle, snapshots, viewer, "synthetic", "Synthetic paired keepsakes")
+    points = json.loads((bundle/"events.json").read_text())["points"]
+    assert len(points) == 2 and all(pair == [1.235, 2.346] for pair in points.values())
     site = bundle/"site"
     for path in site.rglob("*"):
         if path.suffix in {".html",".json",".js",".xml"}:
