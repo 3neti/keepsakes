@@ -49,6 +49,25 @@ timeline={kind="album", source="private-manifest.json"}
             file.write_text(json.dumps(data | change))
             self.assertIn("Location index unavailable", (await self.client.get("/map")).text)
 
+    def test_related_records_match_profile_source_and_collection(self):
+        self.card["timeline"] = dict(kind="paired", source="paired/events.json")
+        def claim(prefix, number, profile="redeemer-01"):
+            return dict(path=f"{prefix}/redemptions/claim-{number}/", image="", status="succeeded",
+                        basis="Completed", date=f"2026-02-{number:02d}T01:00:00",
+                        profile=f"{prefix}/redeemers/{profile}/")
+        rows = [claim("primary", 1), claim("commercial", 1), claim("primary", 3),
+                claim("primary", 2, "redeemer-02"), claim("primary", 6)]
+        path = timeline.index_path(self.root, self.card)
+        path.parent.mkdir()
+        timeline.write_index(path, dict(identity=self.card["identity"], source=self.card["timeline"], events=rows))
+        current = rows[2]["path"]
+        detail = timeline.record_context(self.root, self.card, current+"index.html")
+        self.assertEqual([r["path"] for r in detail["related"]], [rows[0]["path"], rows[4]["path"]])
+        self.assertEqual(timeline.record_context(self.root, self.card, rows[1]["path"])["related"], [])
+        archived = self.card | {"identity": "old"}
+        self.assertEqual(timeline.record_context(self.root, archived, current)["related"], [])
+        self.assertIsNone(timeline.record_context(self.root, self.card, "redemptions/"))
+
     def test_large_image_must_belong_to_the_same_thumbnail(self):
         row = dict(path="primary/redemptions/claim-1/", basis="Completed", date="2026-01-01T00:00:00",
                    image="primary/assets/pay-code-1/claim-1/selfie-preview.png",

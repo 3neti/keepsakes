@@ -198,6 +198,8 @@ def decorate(content, display=None):
                b'<script defer src="/static/personal.js"></script>')
     if display.get("periods"):
         assets = b'<script defer src="/static/periods.js"></script>' + assets
+    if "record" in display:
+        assets += b'<link rel="stylesheet" href="/static/record.css">'
     if "redemption" in display:
         assets = (b'<link rel="stylesheet" href="/static/redemption.css">'
                   b'<script defer src="/static/redemption.js"></script>') + assets
@@ -488,6 +490,10 @@ async def view(port: int, path: str, request: Request):
 
     def render_page(content):
         display = redemption.display(CATALOG.parent, cards[port], path, content)
+        if display["layout"] == "journal":
+            record = timeline.record_context(CATALOG.parent, cards[port], path)
+            if record:
+                display = dict(display, record=record)
         spans = periods.lookup(CATALOG.parent, cards[port], path)
         return decorate(content, dict(display, periods=spans) if spans else display)
 

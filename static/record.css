@@ -1,0 +1,39 @@
+.kr-record { overflow-wrap:anywhere; --ks-paper:#fffef9; --ks-line:#dfdfd5 }
+.kr-record :is(h2,h3,section[id]) { scroll-margin-top:90px }
+.md-typeset.kr-record h1 { color:var(--ks-pine); font:bold clamp(27px,4vw,42px)/1.1 var(--ks-title); margin:14px 0 }
+.kr-record .kr-hero,.kr-record .kr-source {
+  padding:clamp(14px,2vw,24px); border-radius:16px; background:var(--ks-wash); color:var(--ks-pine);
+  font:15px/1.5 var(--ks-ui); margin:16px 0;
+}
+.kr-record .kr-kicker { font:650 12px var(--ks-ui); letter-spacing:.08em; text-transform:uppercase }
+.kr-record .kr-event,.kr-record .kr-links,.kr-record .kr-peer { display:flex; gap:8px 14px; flex-wrap:wrap; align-items:center; margin:12px 0 }
+.kr-record .kr-cards,.kr-record .kr-rider { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr)); gap:10px }
+.kr-record .kr-cards > *, .kr-record .kr-rider > section,.kr-record .kr-content {
+  background:var(--ks-paper); border:1px solid var(--ks-line); border-radius:var(--ks-radius); padding:14px;
+  min-width:0; font:15px/1.55 var(--ks-ui); color:var(--ks-ink);
+}
+.kr-record .kr-cards small { display:block; color:var(--ks-muted); font:500 13px var(--ks-ui); margin-bottom:6px }
+.kr-record .kr-cards a strong,.kr-record .kr-peer strong { color:var(--ks-pine); text-decoration:underline; text-underline-offset:4px }
+.kr-record .kr-cards a:hover { border-color:var(--ks-pine) }
+.kr-record .kr-links { margin-bottom:0; gap:6px }
+.kr-record .kr-links a { color:var(--ks-pine); padding:7px 10px; border-radius:20px; font-size:14px; background:#ffffffa8 }
+.kr-record .kr-links a:hover { color:white; background:var(--ks-pine) }
+.kr-record .kr-rider { grid-template-columns:repeat(auto-fit,minmax(min(295px,100%),1fr)); margin:18px 0; align-items:start }
+.kr-record .kr-rider :is(h3,p):first-child,.kr-record .kr-source h2 { margin-top:0 }
+.kr-record .kr-rider img:not(.rx-icon) { max-width:100%; max-height:280px; object-fit:contain }
+.kr-record .kr-rider .rx-web { padding:10px; gap:10px }
+.kr-record .kr-rider .rx-web .rx-cover { width:100%; max-height:180px }
+.kr-record details.kr-original { border:1px solid var(--ks-line); box-shadow:none; margin:12px 0; min-width:0; overflow-wrap:anywhere }
+.kr-record details.kr-original summary { background:var(--ks-paper); color:var(--ks-pine); cursor:pointer }
+.kr-record .kr-related { margin:28px 0; font:15px/1.5 var(--ks-ui) }
+.kr-record .kr-peer { background:var(--ks-paper); border:1px solid var(--ks-line); border-radius:12px; padding:12px }
+.kr-record .kr-peer strong { margin-right:auto }
+.kr-record .kr-source a,.kr-record .kr-related > a:last-child { text-decoration:underline; text-underline-offset:3px }
+.kr-record .ks-finance dd { font-variant-numeric:tabular-nums }
+@media(max-width:540px) {
+  .kr-record .kr-cards { grid-template-columns:repeat(2,minmax(0,1fr)) }
+  .kr-record .kr-cards > * { font-size:13px; padding:10px }
+  .kr-record .kr-event { font-size:13px }
+  .kr-record .kr-links a { font-size:13px }
+}
+.kr-record .kr-note { font:14px/1.5 var(--ks-ui); color:var(--ks-muted); margin-bottom:0 }

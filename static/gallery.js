@@ -95,5 +95,11 @@ if (['auto', 'album'].includes(layoutName) && group && group.children.length && 
 
 const article = document.querySelector('article.md-content__inner');
 if (['auto', 'journal'].includes(layoutName) && article && article.querySelector('table, .evidence-preview, .tiles figure')) {
-  import('./journal.js').then(({journal}) => journal(article, enabled));
+  import('./journal.js').then(async ({journal}) => {
+    journal(article, enabled);
+    if (root && display?.record && article.dataset.ksJournal) {
+      const {recordDetail} = await import('./record.js');
+      recordDetail(article, display.record, root);
+    }
+  });
 }

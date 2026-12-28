@@ -108,6 +108,26 @@ const fixture = `<meta charset="utf-8"><link rel="stylesheet" href="/static/gall
     });
     assert.deepEqual(results, [['101','99','0',''], ['3','₱2.00','2026-01-01 to 2026-01-03'],
       ['1','₱0.00','2026-01-01 to 2026-01-01'], ['0','—','No successful disbursements'], true]);
+    const detail = await page.evaluate(async () => {
+      const {recordDetail} = await import('/static/record.js');
+      const article = document.createElement('article');
+      article.innerHTML = `<h1>claim-01</h1>
+        <nav class="rx-record-links"><a href="/view/9101/pay-codes/pay-code-02/">Pay Code</a></nav>
+        <p><a href="/view/9101/pay-codes/pay-code-02/">pay-code-02</a> ·
+        <a href="/view/9101/redeemers/redeemer-01/">0900•••1234</a> · <strong>execution_failed</strong></p>
+        <section class="ks-finance"></section>
+        <table><thead><tr><th>Detail</th><th>Recorded value</th></tr></thead>
+        <tbody><tr><td>Issuer</td><td>account-01</td></tr></tbody></table>
+        <h2 id="evidence">Evidence</h2><h2 id="rider-experience">Rider experience</h2>
+        <p>Configuration</p><h3>Stamp</h3><p>Unavailable</p><h3>Splash</h3>
+        <p><strong>Message</strong></p><p>&lt;example&gt;</p>`;
+      document.body.append(article);
+      recordDetail(article, {title:'Example',legacy:false,related:[]}, '/view/9101/');
+      return [article.querySelector('.kr-event .ks-negative').textContent,
+        ...[...article.querySelectorAll('.kr-cards strong')].map(n => n.textContent),
+        article.querySelectorAll('.kr-original table').length,article.querySelector('.kr-rider section:last-child').textContent];
+    });
+    assert.deepEqual(detail,['execution failed','0900•••1234','account-01','pay-code-02','0 images',1,'Message<example>']);
     assert.deepEqual(errors,[]);
     console.log('Journal checks passed');
   } finally { await browser.close(); }

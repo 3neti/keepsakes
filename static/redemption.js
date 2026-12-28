@@ -336,11 +336,13 @@
   const detail = /^(claim|pay-code|redeemer)-[0-9]+$/.test(parts[1] || '');
   if (detail) {
     document.body.classList.add('rx-detail');
-    if (parts[0] === 'pay-codes') {
-      const record = riders[location.pathname.slice(root.length).replace(/index[.]html$/, '')];
+    if (['pay-codes','redemptions'].includes(parts[0])) {
+      const code = parts[0] === 'pay-codes' ? location.pathname.slice(root.length).replace(/index[.]html$/, '') :
+        localCode(article.querySelector('a[href*="/pay-codes/"]'));
+      const record = riders[code];
       const label = [...article.querySelectorAll('p > strong')].find(el => el.textContent.trim() === 'Destination');
       if (record?.preview && label?.parentElement.nextElementSibling) {
-        label.parentElement.nextElementSibling.after(previewCard(article, record));
+        label.parentElement.nextElementSibling.after(previewCard(article, record, code));
       }
     }
     const stampHeading = article.querySelector('#stamp');

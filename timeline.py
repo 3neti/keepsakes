@@ -82,6 +82,48 @@ def original_paths(thumb):
     return {stem + ext for ext in (".png", ".jpg", ".jpeg", ".webp")}
 
 
+def same_directory(path, profile):
+    prefix = path.partition("redemptions/")[0]
+    if path.startswith("vouchers/"):
+        return bool(re.fullmatch(r"people/p[0-9]+/", profile))
+    return bool(re.fullmatch(re.escape(prefix) + r"redeemers/redeemer-[0-9]+/", profile))
+
+
+def record_context(root, card, path):
+    route = path.removesuffix("index.html")
+    kind = (card.get("timeline") or {}).get("kind")
+    if kind not in ("claims", "paired", "vouchers") or not ROUTE.fullmatch(route) or route.startswith("item/"):
+        return None
+    legacy = route.startswith("vouchers/")
+    if legacy != (kind == "vouchers"):
+        return None
+    context = dict(legacy=legacy, title=card["title"], related=[])
+    try:
+        index = json.loads(index_path(root, card).read_text())
+        if index["identity"] != card["identity"] or index["source"] != card["timeline"]:
+            return context
+        event = next((r for r in index["events"] if r["path"] == route), None)
+        if not event:
+            return context
+        validate(event)
+        context.update(date=event["date"], basis=event["basis"])
+        profile = event.get("profile")
+        if not profile or not same_directory(route, profile):
+            return context
+        peers = [row for row in index["events"] if row.get("profile") == profile
+                 and row["path"] != route and same_directory(row["path"], profile)]
+        when = datetime.fromisoformat(event["date"])
+        peers.sort(key=lambda r: abs(datetime.fromisoformat(r["date"]) - when))
+        related = []
+        for row in peers[:4]:
+            validate(row)
+            related.append(dict(path=row["path"], date=row["date"], status=row["status"]))
+        context.update(profile=profile, related=related)
+    except (OSError, TypeError, ValueError, AttributeError, KeyError):
+        pass
+    return context
+
+
 def validate(row):
     if row["basis"] not in ("Undated", "Camera", "File modified", "Manual date", "Completed", "Attempted", "Redeemed"):
         raise ValueError("Unrecognized date source")
@@ -122,6 +164,11 @@ def build(root, card):
         seen.add(path)
         if kind != "album":
             doc = BeautifulSoup(page.read_text(), "html.parser")
+            profiles = {urljoin("/" + path, a["href"]).removeprefix("/")
+                        for a in doc.select("article p a[href]")}
+            profiles = {ref for ref in profiles if same_directory(path, ref)}
+            if len(profiles) == 1:
+                item["profile"] = profiles.pop()
             for img in doc.select("article img[src]"):
                 thumb = urljoin("/" + path, img["src"]).removeprefix("/")
                 if THUMB.fullmatch(thumb):
