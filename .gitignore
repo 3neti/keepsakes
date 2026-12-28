@@ -94,3 +94,6 @@
 !/static/story-print.css
 !/static/dashboard.css
 !/static/lake.svg
+!/tests/paired_archive.php
+!/tests/paired_archive.py
+!/tests/paired_archive.cjs
