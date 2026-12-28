@@ -29,8 +29,8 @@
       }
     }
     window.KeepsakePersonal?.paintBadges();
-    root.querySelector('[role=status]').classList.toggle('ks-empty', !visible);
-    root.querySelector('[role=status]').textContent = visible ?
+    root.querySelector('#rider-count').classList.toggle('ks-empty', !visible);
+    root.querySelector('#rider-count').textContent = visible ?
       visible + (visible === 1 ? ' result' : ' results') : 'No matching content. Try clearing filters.';
   }
   for (const el of [search, source, design]) el.oninput = filter;

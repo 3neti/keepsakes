@@ -31,7 +31,7 @@
     <button id="clear">Clear filters</button>
   </div>
   {% if evolving %}<div class="evolution">Compare versions {% for name in evolving %}<button data-design="{{ name }}">{{ name }}</button>{% endfor %}</div>{% endif %}
-  <p role="status"></p>
+  <p id="rider-count" role="status"></p>
   <div class="exhibits">
   {% for item in items %}
     <article data-kind="{{ item.kind }}">

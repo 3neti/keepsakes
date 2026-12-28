@@ -13,9 +13,17 @@ from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
 
-class Edit(BaseModel):
+class PageRef(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    action: Literal["read", "save", "list", "badges"]
+    port: int
+    path: str = Field(max_length=1024)
+    title: str = Field(default="", max_length=300)
+
+
+class Edit(BaseModel):
+    pages: list[PageRef] = Field(default_factory=list, max_length=100)
+    model_config = ConfigDict(strict=True, extra="forbid")
+    action: Literal["read", "save", "list", "badges", "favorite-many", "tag-many"]
     port: int = 0
     path: str = Field(default="", max_length=1024)
     title: str = Field(default="", max_length=300)
@@ -90,9 +98,59 @@ def badges(db, catalog):
     return list(pages.values())
 
 
+def selected_pages(root, cards, pages):
+    if not pages:
+        raise HTTPException(400)
+    catalog = {card["port"]: card for card in cards}
+    selected = {}
+    for page in pages:
+        card = catalog.get(page.port)
+        key = page_key(root, card, page.path)
+        selected.setdefault(key, page.title.strip() or key[1] or card["title"])
+    return selected
+
+
+def normalized_tags(values):
+    tags = {}
+    for tag in values:
+        tag = tag.strip()
+        if len(tag) > 40 or "," in tag:
+            raise HTTPException(400)
+        if tag:
+            tags.setdefault(tag.casefold(), tag)
+    if len(tags) > 20:
+        raise HTTPException(400, "Too many tags")
+    return list(tags.values())
+
+
+def organize_many(db, pages, edit):
+    favorite = edit.action == "favorite-many"
+    additions = [] if favorite else normalized_tags(edit.tags)
+    if not favorite and not additions:
+        raise HTTPException(400)
+    db.execute("BEGIN IMMEDIATE")
+    changed = 0
+    for key, title in pages.items():
+        row = db.execute("SELECT * FROM saved WHERE collection=? AND path=?", key).fetchone()
+        existing = json.loads(row["tags"]) if row else []
+        tags = normalized_tags(existing + additions)
+        if row and tags == existing and (not favorite or row["favorite"]):
+            continue
+        db.execute("""INSERT INTO saved VALUES (?,?,?,?,?,?,?) ON CONFLICT(collection,path)
+                      DO UPDATE SET favorite=excluded.favorite,tags=excluded.tags,version=excluded.version""",
+                   (*key, title, favorite or bool(row and row["favorite"]), "",
+                    json.dumps(tags), uuid.uuid4().hex))
+        changed += 1
+    return {"changed": changed}
+
+
 def personal(root, cards, edit, data=None):
     root = root.resolve()
     catalog = {c["identity"]: c for c in cards}
+    if edit.action in {"favorite-many", "tag-many"}:
+        pages = selected_pages(root, cards, edit.pages)
+        with database(root, data) as db:
+            return organize_many(db, pages, edit)
     if edit.action not in ("list", "badges"):
         card = next((c for c in cards if c["port"] == edit.port), None)
         key = page_key(root, card, edit.path)
@@ -119,17 +177,11 @@ def personal(root, cards, edit, data=None):
             return display(row) if row else empty
         if edit.version != (row["version"] if row else ""):
             raise HTTPException(409)
-        tags = {}
-        for tag in edit.tags:
-            tag = tag.strip()
-            if len(tag) > 40 or "," in tag:
-                raise HTTPException(400)
-            if tag:
-                tags.setdefault(tag.casefold(), tag)
+        tags = normalized_tags(edit.tags)
         if not (edit.favorite or edit.note.strip() or tags):
             db.execute("DELETE FROM saved WHERE collection=? AND path=?", key)
             return empty
         db.execute("INSERT OR REPLACE INTO saved VALUES (?,?,?,?,?,?,?)",
                    (*key, edit.title.strip() or key[1] or card["title"], edit.favorite,
-                    edit.note.strip(), json.dumps(list(tags.values())), uuid.uuid4().hex))
+                    edit.note.strip(), json.dumps(tags), uuid.uuid4().hex))
         return display(db.execute(query, key).fetchone())

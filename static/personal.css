@@ -56,3 +56,16 @@ body .ks-marks > span {
   letter-spacing:normal; text-transform:none; white-space:nowrap;
 }
 body .ks-marks > .ks-star { background:#fff0c2; color:#714500 }
+
+.ks-bulk[hidden],.ks-bulk-result:empty,.ks-batch [hidden] { display:none }
+.ks-bulk {
+  position:sticky; top:8px; z-index:5; margin:12px 0; padding:10px 14px;
+  background:#214e40; color:white; border-radius:14px; box-shadow:0 4px 14px #132e2126;
+}
+.ks-bulk span { flex:1 1 auto }
+.ks-bulk button:disabled { opacity:.65; cursor:default }
+button.ks-pick[aria-pressed=true],button.ks-pick[aria-pressed=mixed] { background:#214e40; color:white }
+.ks-batch { display:grid; gap:10px; overflow-wrap:anywhere }
+.ks-batch ol { margin:0; padding-left:26px; max-height:23vh; overflow:auto; font-size:14px }
+.ks-batch input,.ks-batch select { width:100%; min-width:0; padding:9px; font:inherit; border:1px solid #bac9bb; border-radius:8px }
+.ks-batch .ks-album-btn { background:#214e40; color:white }

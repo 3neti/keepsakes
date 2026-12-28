@@ -13,6 +13,9 @@
       method: 'POST', headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({...data, action})
     });
+    if (response.status === 400 && action === 'tag-many') {
+      throw Error('Use up to 20 tags per record, including existing tags. Each tag can have up to 40 characters.');
+    }
     if (!response.ok) throw Error(response.status === 409
       ? 'This page changed in another tab. Refresh before editing.'
       : 'Could not access saved pages. Check the viewer and try again.');
@@ -101,7 +104,12 @@
 
   function sources(node, url, day) {
     const tile = node?.closest('article[data-kind]');
-    if (!tile) return [record(url, day)].filter(Boolean);
+    if (!tile) {
+      const page = record(url, day);
+      if (!page) return [];
+      if (node?.dataset.title) page.title = node.dataset.title.slice(0,300);
+      return [page];
+    }
     const pages = new Map();
     for (const use of tile.querySelectorAll('.usage:not([hidden])')) {
       const page = record(use.querySelector('a')?.href);
@@ -155,6 +163,172 @@
     }
     return result;
   }
+
+  function bulkSelection() {
+    const selected = new Map();
+    const start = add(filters,'button','Select records',{type:'button'});
+    const bar = document.createElement('div');
+    bar.className = 'ks-row ks-bulk';
+    filters.after(bar);
+    const summary = add(bar,'span','',{role:'status'});
+    const review = add(bar,'button','Review selection');
+    const cancel = add(bar,'button','Cancel');
+    const notice = document.createElement('p');
+    notice.setAttribute('role','status');
+    notice.className = 'ks-bulk-result';
+    bar.after(notice);
+    let active = false;
+
+    function sync() {
+      bar.hidden = !active;
+      start.hidden = active;
+      review.disabled = !selected.size;
+      summary.textContent = selected.size + ' of 100 selected';
+      for (const node of document.querySelectorAll('[data-organize]')) {
+        let pick = node.previousElementSibling;
+        if (!pick?.classList.contains('ks-pick')) pick = null;
+        if (!active) {
+          pick?.remove();
+          node.hidden = false;
+          continue;
+        }
+        const pages = sources(node,node.dataset.organize);
+        const description = node.getAttribute('aria-label')?.replace(/^Organize /,'');
+        if (description && pages.length === 1) pages[0].title = description.slice(0,300);
+        const count = pages.filter(page => selected.has(statusKey(page))).length;
+        if (!pick) {
+          pick = document.createElement('button');
+          pick.className = 'ks-organize-btn ks-pick';
+          pick.type = 'button';
+          node.before(pick);
+        }
+        node.hidden = true;
+        pick.disabled = !pages.length;
+        pick.textContent = pages.length > 1 ? 'Choose Pay Codes (' + count + ')' : count ? '✓ Selected' : 'Select';
+        pick.setAttribute('aria-label', [pick.textContent, description || node.dataset.title ||
+          node.closest('article')?.querySelector('h2')?.textContent].filter(Boolean).join(' '));
+        pick.setAttribute('aria-pressed', count && count !== pages.length ? 'mixed' : String(!!count));
+        pick.onclick = () => {
+          if (pages.length === 1) return toggle(pages[0]);
+          const {box,body} = window.KeepsakeUI.promptBox('Choose Pay Codes');
+          box.querySelector('button').textContent = 'Done';
+          body.className = 'ks-row';
+          for (const page of pages) {
+            const button = add(body,'button',page.title);
+            button.setAttribute('aria-pressed',String(selected.has(statusKey(page))));
+            button.onclick = () => {
+              toggle(page);
+              button.setAttribute('aria-pressed',String(selected.has(statusKey(page))));
+              box.querySelector('[role=status]').textContent = summary.textContent;
+            };
+          }
+        };
+      }
+    }
+
+    function toggle(page) {
+      const key = statusKey(page);
+      if (!selected.delete(key)) {
+        if (selected.size >= 100) {
+          summary.textContent = 'Limit reached. Review your 100 records first.';
+          return;
+        }
+        selected.set(key,page);
+      }
+      sync();
+    }
+
+    start.onclick = () => {
+      active = true;
+      notice.textContent = '';
+      sync();
+      cancel.focus();
+    };
+    function finish() {
+      selected.clear();
+      active = false;
+      sync();
+      start.focus({preventScroll:true});
+    }
+    cancel.onclick = finish;
+    document.addEventListener('ks-badges', () => { if (active) sync(); });
+    bar.hidden = true;
+
+    review.onclick = async () => {
+      const pages = [...selected.values()].map(({port,path,title}) => ({port,path,title}));
+      const {box,body,status} = window.KeepsakeUI.promptBox('Organize ' + pages.length +
+        (pages.length === 1 ? ' record' : ' records'));
+      body.className = 'ks-batch';
+      add(body,'p','Includes selections hidden by filters. Existing notes, tags and favorites are preserved.');
+      const list = add(body,'ol');
+      for (const page of pages) add(list,'li',page.title + ' · Archive ' + page.port);
+      const action = add(body,'select');
+      action.setAttribute('aria-label','Bulk action');
+      action.add(new Option('Add to favorites','favorite-many'));
+      action.add(new Option('Add tags','tag-many'));
+      action.add(new Option('Add to album','album'));
+      const tags = add(body,'input','',{placeholder:'Tags separated by commas',hidden:true});
+      tags.setAttribute('aria-label','Tags');
+      const album = add(body,'select','',{hidden:true});
+      album.setAttribute('aria-label','Album');
+      album.add(new Option('Create a new album',''));
+      const name = add(body,'input','',{hidden:true,placeholder:'New album name',maxLength:80});
+      name.setAttribute('aria-label','New album name');
+      const apply = add(body,'button','Apply to selection',{className:'ks-album-btn'});
+      let albums;
+      album.onchange = () => { name.hidden = album.hidden || !!album.value; };
+      action.onchange = async () => {
+        tags.hidden = action.value !== 'tag-many';
+        album.hidden = action.value !== 'album';
+        album.onchange();
+        status.textContent = '';
+        if (!album.hidden && !albums) {
+          apply.disabled = action.disabled = true;
+          try {
+            albums = await window.KeepsakeAlbums.api('list',pages[0]);
+            for (const item of albums) album.add(new Option(item.name,item.id));
+          } catch (error) { status.textContent = error.message; }
+          finally { apply.disabled = action.disabled = false; }
+        }
+      };
+      apply.onclick = async () => {
+        const values = tags.value.split(',').map(tag => tag.trim()).filter(Boolean);
+        if (!tags.hidden && !values.length) {
+          status.textContent = 'Enter one or more tags.';
+          return;
+        }
+        if (!name.hidden && !name.value.trim()) {
+          status.textContent = 'Enter an album name or choose an existing album.';
+          return;
+        }
+        const close = box.querySelector(':scope > button');
+        close.disabled = apply.disabled = true;
+        box.oncancel = event => event.preventDefault();
+        status.textContent = 'Saving…';
+        try {
+          let result;
+          if (action.value === 'album') {
+            const target = albums?.find(item => item.id === album.value);
+            result = target
+              ? await window.KeepsakeAlbums.api('add-many',{pages,album:target.id,version:target.version})
+              : await window.KeepsakeAlbums.api('create',{pages,name:name.value});
+          } else {
+            result = await api(action.value,{pages,tags:tags.hidden ? [] : values});
+            refreshBadges();
+          }
+          notice.textContent = result.changed + ' of ' + pages.length + ' updated. Existing matches were skipped.';
+          box.close();
+          finish();
+        } catch (error) {
+          status.textContent = error.message;
+          box.oncancel = null;
+          close.disabled = apply.disabled = false;
+        }
+      };
+    };
+  }
+
+  if (filters) bulkSelection();
 
   function paintBadges() {
     for (const node of document.querySelectorAll('[data-organize],a.day-item')) {

@@ -51,6 +51,38 @@ search="site/search/search_index.json"
         self.assertEqual((await self.post("badges")).json(), [])
         self.assertEqual((self.root / "site/index.html").read_text(), "original")
 
+    async def test_batch_preserves_other_fields_and_skips_duplicates(self):
+        pages = [dict(port=8101, path=""), dict(port=8102, path=""),
+                 dict(port=8101, path="index.html")]
+        saved = (await self.post(note="Keep me", title="Original", tags=["Trip"])).json()
+        self.assertEqual((await self.post("favorite-many", pages=pages)).json(), {"changed": 2})
+        self.assertEqual((await self.post("favorite-many", pages=pages)).json(), {"changed": 0})
+        self.assertEqual((await self.post(version=saved["version"])).status_code, 409)
+        result = await self.post("tag-many", pages=pages, tags=["trip", " Summer "])
+        self.assertEqual(result.json(), {"changed": 2})
+        row = (await self.post("read")).json()
+        self.assertTrue(row["favorite"])
+        self.assertEqual((row["note"], row["title"], row["tags"]), ("Keep me", "Original", ["Trip", "Summer"]))
+        album = await self.album("create", name="Batch", pages=pages[:1])
+        key = dict(album=album["id"], version=album["version"], pages=pages)
+        result = await self.album("add-many", **key)
+        self.assertEqual(result["changed"], 1)
+        await self.album("add-many", expected=409, **key)
+        key["version"] = result["version"]
+        self.assertEqual((await self.album("add-many", **key))["changed"], 0)
+        self.assertEqual((await self.album("list"))[0]["count"], 2)
+
+    async def test_batch_rolls_back_on_overflow_or_unavailable_page(self):
+        pages = [dict(port=8101, path=""), dict(port=8102, path="")]
+        await self.post(port=8102, tags=[str(i) for i in range(20)])
+        self.assertEqual((await self.post("tag-many", pages=pages, tags=["extra"])).status_code, 400)
+        self.assertEqual((await self.post("read")).json()["tags"], [])
+        pages[1]["path"] = "../bad/"
+        self.assertEqual((await self.post("favorite-many", pages=pages)).status_code, 404)
+        self.assertFalse((await self.post("read")).json()["favorite"])
+        await self.album("create", name="Invalid", pages=pages, expected=404)
+        self.assertEqual(await self.album("list"), [])
+
     async def test_invalid_inputs(self):
         for path in ("../index.html", "/index.html", "missing/", "a.png"):
             self.assertEqual((await self.post(path=path)).status_code, 404)

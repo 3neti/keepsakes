@@ -6,13 +6,14 @@ from typing import Literal
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
-from personal import database, page_key
+from personal import PageRef, database, page_key, selected_pages
 import timeline
 
 
 class AlbumEdit(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
-    action: Literal["list", "show", "create", "rename", "delete", "add", "remove", "earlier", "later"]
+    pages: list[PageRef] = Field(default_factory=list, max_length=100)
+    action: Literal["list", "show", "create", "rename", "delete", "add", "remove", "earlier", "later", "add-many"]
     album: str = Field(default="", max_length=32)
     version: str = Field(default="", max_length=32)
     name: str = Field(default="", max_length=80)
@@ -37,6 +38,9 @@ def manage(db, root, cards, edit):
         collection TEXT, path TEXT, title TEXT, position INTEGER,
         UNIQUE(album, collection, path))""")
     action = edit.action
+    batch = None
+    if action == "add-many" or (action == "create" and edit.pages):
+        batch = selected_pages(root, cards, edit.pages)
     db.execute("BEGIN" if action in {"list", "show"} else "BEGIN IMMEDIATE")
     identity = edit.album
     version = uuid.uuid4().hex
@@ -89,11 +93,17 @@ def manage(db, root, cards, edit):
     if action == "delete":
         db.execute("DELETE FROM albums WHERE id=?", (identity,))
         return {"deleted": True}
-    if action == "add" or (action == "create" and page):
+    if batch or action == "add" or (action == "create" and page):
+        members = batch or {page: edit.title.strip() or page[1] or card["title"]}
         position = db.execute("SELECT coalesce(max(position),0)+1 FROM album_pages WHERE album=?",
                               (identity,)).fetchone()[0]
-        db.execute("INSERT INTO album_pages VALUES (?,?,?,?,?,?) ON CONFLICT(album,collection,path) DO NOTHING",
-                   (uuid.uuid4().hex, identity, *page, edit.title.strip() or page[1] or card["title"], position))
+        changed = 0
+        for key, title in members.items():
+            changed += db.execute("""INSERT INTO album_pages VALUES (?,?,?,?,?,?)
+                ON CONFLICT(album,collection,path) DO NOTHING""",
+                (uuid.uuid4().hex, identity, *key, title, position + changed)).rowcount
+        if batch and not changed:
+            return dict(id=identity, version=edit.version, changed=0)
     if action in {"earlier", "later", "remove"}:
         rows = db.execute("SELECT id,position FROM album_pages WHERE album=? ORDER BY position",
                           (identity,)).fetchall()
@@ -109,7 +119,7 @@ def manage(db, root, cards, edit):
             db.executemany("UPDATE album_pages SET position=? WHERE id=?",
                            [(rows[other]["position"], edit.member), (rows[index]["position"], rows[other]["id"])])
     db.execute("UPDATE albums SET version=? WHERE id=?", (version, identity))
-    return dict(id=identity, version=version)
+    return dict(id=identity, version=version, **({"changed": changed} if batch else {}))
 
 
 def describe(root, cards, album, members):

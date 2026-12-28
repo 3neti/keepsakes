@@ -35,6 +35,7 @@ import {statusBadge} from './widgets.js';
     window.KeepsakeStories?.button(actions, {...page,day:item.date.slice(0,10)});
     const organize = add(actions, 'button', 'Favorite & notes');
     organize.dataset.organize = item.url;
+    organize.dataset.title = page.title;
     organize.dataset.day = item.date.slice(0,10);
     organize.dataset.notesOnly = '';
     if (item.thumb) {

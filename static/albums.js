@@ -91,7 +91,7 @@
       } catch (error) { status.textContent = error.message; }
     };
   }
-  window.KeepsakeAlbums = {button};
+  window.KeepsakeAlbums = {button, api};
   function mediaLink(link, item) {
     if (!item.url || !item.thumb) return;
     link.dataset.media = item.large || '';
