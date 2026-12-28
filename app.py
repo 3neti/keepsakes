@@ -262,6 +262,11 @@ async def library():
         statuses = await asyncio.gather(*(asyncio.to_thread(local_online, c) for c in cards))
     for card, online in zip(cards, statuses):
         card["online"] = online
+    for card in cards:
+        available = redemption.directories(CATALOG.parent, card)
+        if available:
+            card["links"] = {redemption.SECTIONS[slug]: slug for slug in
+                             ("pay-codes", "redeemers", "redemptions", "integrity") if slug in available}
     day, counts = await asyncio.gather(
         asyncio.to_thread(on_this_day, cards, datetime.now(ZoneInfo("Asia/Manila")).date()),
         asyncio.to_thread(library_counts, settings.data))
@@ -424,6 +429,7 @@ async def view(port: int, path: str, request: Request):
             or any(part in {".", ".."} for part in path.split("/"))
             or not re.fullmatch(r"[\w./ -]*", path) or path.startswith("/")):
         return PlainTextResponse("Unknown collection or path", status_code=404)
+
     def render_page(content):
         return decorate(content, redemption.display(CATALOG.parent, cards[port], path))
 
@@ -438,7 +444,13 @@ async def view(port: int, path: str, request: Request):
             if port not in collections:
                 return Response(status_code=404)
             collection = collections[port]
-        response = await asyncio.to_thread(collection.response, path, request, render_page)
+        combined = redemption.combined_page(CATALOG.parent, cards[port], path)
+        if combined is not None:
+            body = render_page(combined)
+            response = HTMLResponse(body if request.method == "GET" else b"",
+                                    headers={"Content-Length": str(len(body))})
+        else:
+            response = await asyncio.to_thread(collection.response, path, request, render_page)
         response.headers["Content-Security-Policy"] = VIEW_POLICY
         return response
     headers = {"Accept-Encoding": "identity"}

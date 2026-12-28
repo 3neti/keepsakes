@@ -71,3 +71,65 @@ class RedemptionTests(unittest.TestCase):
         (self.folders["primary"]/"redemptions.json").write_text('{"records":[]}')
         with self.assertRaises(ValueError):
             redemption.build(self.root, self.card, self.folders)
+
+
+class DirectoryTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+        self.site = self.root/"site"
+        self.counts = {}
+        for source, count in (("primary", 2), ("commercial", 1)):
+            self.counts[source] = {"selfie": count}
+            directory = self.site/source/"selfie"
+            directory.mkdir(parents=True)
+            (directory.parent/"index.html").write_text("<title>Example</title><article></article>")
+            for number in range(1, count+1):
+                page = directory if number == 1 else directory/"page-002"
+                page.mkdir(exist_ok=True)
+                asset = directory.parent/f"photo-{number}.jpg"
+                asset.touch()
+                link = "../" * number
+                (page/"index.html").write_text(f"""
+                    <article><p>Page {number} of {count}</p>
+                    <ul><li><a href="{link}">claim-000001</a>
+                    <img src="{link}{asset.name}"></li></ul></article>""")
+
+    def test_repeated_references_and_later_pages_keep_their_source(self):
+        import directories
+        page = directories.directory(self.site, "selfie", self.counts)
+        self.assertEqual([img["src"] for img in page.select("img")],
+                         ["../primary/photo-1.jpg", "../primary/photo-2.jpg", "../commercial/photo-1.jpg"])
+        self.assertEqual([a["href"] for a in page.select("article a")],
+                         ["../primary/", "../primary/", "../commercial/"])
+
+    def test_rejects_incomplete_pagination_and_external_targets(self):
+        import directories
+        file = self.site/"primary/selfie/page-002/index.html"
+        original = file.read_text()
+        for changed in (original.replace("of 2", "of 3"), original.replace("../../", "https://example.org/")):
+            file.write_text(changed)
+            with self.assertRaises(ValueError):
+                directories.directory(self.site, "selfie", self.counts)
+
+    def test_saved_directory_checks_identity_and_content_before_use(self):
+        import hashlib
+        import personal
+        card = dict(port=9000, identity="fixture", timeline={"kind": "paired"}, herd_site=True,
+                    search="site/search/search_index.json")
+        manifest = redemption.directory_index(self.root, card)
+        manifest.parent.mkdir()
+        content = b"<article>Fixture</article>"
+        digest = hashlib.sha256(content).hexdigest()
+        manifest.write_text(json.dumps(dict(identity="fixture", timeline=card["timeline"], hashes={"selfie": digest})))
+        file = manifest.with_name(digest+".html")
+        file.write_bytes(content)
+        self.assertEqual(personal.page_key(self.root, card, "selfie/index.html"), ("fixture", "selfie/"))
+        self.assertEqual(redemption.combined_page(self.root, card, "selfie/"), content)
+        for change in (dict(identity="other"), dict(herd_site=False)):
+            self.assertIsNone(redemption.combined_page(self.root, card | change, "selfie/"))
+        file.write_bytes(b"changed")
+        self.assertIsNone(redemption.combined_page(self.root, card, "selfie/"))
+        with self.assertRaises(personal.HTTPException):
+            personal.page_key(self.root, card, "selfie/")

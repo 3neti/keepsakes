@@ -7,6 +7,8 @@ import uuid
 from contextlib import closing, contextmanager
 from typing import Literal
 
+import redemption
+
 from fastapi import HTTPException
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -29,6 +31,8 @@ def page_key(root, card, path):
         raise HTTPException(404)
     if path.split("/")[-1] == "index.html":
         path = path[:-10]
+    if redemption.combined_page(root, card, path) is not None:
+        return card["identity"], path
     site = (root / card["search"]).parent.parent.resolve()
     page = (site / path / "index.html" if not path or path.endswith("/") else site / path).resolve()
     if (not site.is_relative_to(root) or not page.is_relative_to(site)

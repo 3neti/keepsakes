@@ -30,7 +30,7 @@
     return a;
   }
   function destination(parent, slug, label, cls = '') {
-    if (!paired || source) return link(parent, label, base + slug + '/', cls);
+    if (!paired || source || config.directories?.includes(slug)) return link(parent, label, base + slug + '/', cls);
     const button = add(parent, 'button', label, cls);
     button.type = 'button';
     button.setAttribute('aria-haspopup', 'dialog');
@@ -74,11 +74,58 @@
       if (parts[0] === slug) item.setAttribute('aria-current', 'true');
     }
   }
+  const filters = article.querySelector('#rx-filter');
+  if (filters) {
+    document.body.classList.add('rx-directory');
+    const items = [...article.querySelectorAll('[data-origin]')];
+    const extras = [...article.querySelectorAll('[data-extra]')];
+    const report = ['integrity', 'summary'].includes(parts[0]);
+    const normalize = text => text.toLowerCase().replace(/[,₱]/g, '').replace(/\s+/g, ' ').trim();
+    const searchable = items.map(item => normalize(item.textContent));
+    const choices = add(filters, 'div', '', 'rx-tabs');
+    choices.setAttribute('role', 'group');
+    choices.setAttribute('aria-label', 'Filter by source');
+    const field = add(filters, 'input');
+    field.type = 'search';
+    field.placeholder = 'Search this section';
+    field.setAttribute('aria-label', field.placeholder);
+    field.hidden = report || !items.length;
+    field.autocomplete = 'off';
+    field.spellcheck = false;
+    const count = add(filters, 'output');
+    count.setAttribute('aria-live', 'polite');
+    let selected = '';
+    function update() {
+      const words = normalize(field.value).split(' ');
+      let visible = 0;
+      items.forEach((item, i) => {
+        item.hidden = Boolean(selected && item.dataset.origin !== selected) ||
+          !words.every(word => searchable[i].includes(word));
+        if (!item.hidden) visible++;
+      });
+      for (const extra of extras) extra.hidden = Boolean(field.value || (selected && selected !== extra.dataset.extra));
+      for (const b of choices.children) b.setAttribute('aria-pressed', String(b.value === selected));
+      count.textContent = !items.length ? 'No recorded items' : visible + ' of ' + items.length +
+        (report ? ' reports' : parts[0] === 'redeemers' ? ' source entries' : '');
+    }
+    for (const [key, label] of Object.entries({'': 'All sources', ...sources})) {
+      const button = add(choices, 'button', label);
+      button.type = 'button';
+      button.value = key;
+      button.onclick = () => { selected = key; update(); };
+    }
+    field.oninput = update;
+    update();
+  }
   if (!summary) {
     const crumb = document.createElement('div');
     crumb.className = 'rx-crumb';
     link(crumb, title, root);
     if (source) link(crumb, ' / ' + sources[source], base);
+    if (source && config.directories?.includes(parts[0])) {
+      const label = Object.values(groups).find(group => Object.hasOwn(group, parts[0]))[parts[0]];
+      link(crumb, 'All ' + label + ' →', root + parts[0] + '/', 'rx-back');
+    }
     article.prepend(crumb);
     return;
   }

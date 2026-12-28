@@ -102,3 +102,4 @@
 !/static/redemption.css
 !/static/redemption.js
 !/tests/test_redemption.py
+!/directories.py

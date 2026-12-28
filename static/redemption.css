@@ -55,3 +55,21 @@
  .rx #ks-tools > a:first-child { display:none }
  .rx .md-main__inner { margin-top:1rem }
 }
+.rx-directory [hidden] { display:none !important }
+.rx-directory .md-typeset h1 { font:bold clamp(32px,4vw,44px) Georgia; color:#193f34; letter-spacing:-.035em; margin:12px 0 20px }
+.rx-directory .md-content { min-width:0 }
+.rx-directory .rx-badge { display:inline-block; padding:3px 9px; margin-right:8px; border-radius:12px; background:#dceee5; color:#214e40; font:600 12px system-ui }
+.rx-directory [data-origin="commercial"] .rx-badge { background:#f4e4d2; color:#753b15 }
+.rx-directory .rx-rider { border:1px solid var(--rx-line); padding:16px; margin-bottom:14px; background:var(--rx-paper); border-radius:14px; overflow-wrap:anywhere }
+.rx-directory .rx-rider h2 { margin:8px 0; font:600 18px system-ui }
+.rx-directory .rx-rider p { margin:6px 0 }
+.rx-directory .grid.cards > ul > li { background:var(--rx-paper); border-radius:14px; padding:16px }
+.rx-directory .grid.cards img { margin:auto }
+.rx-directory #rx-filter { display:flex; flex-wrap:wrap; gap:10px; margin-bottom:20px; align-items:center; font:14px system-ui }
+#rx-filter .rx-tabs { margin:0; gap:3px; background:#e8e9df; border-radius:22px; padding:4px }
+#rx-filter button { border-radius:20px; padding:9px 13px; font-weight:600; color:#214e40 }
+#rx-filter [aria-pressed="true"] { background:#214e40; color:white }
+#rx-filter input { border:1px solid #b9c8bc; border-radius:12px; background:var(--rx-paper); padding:11px; flex:1 1 200px; min-width:0; color:#214e40 }
+#rx-filter output { color:#52645c }
+.rx .rx-back { display:inline-block; margin-left:14px; text-decoration:underline; text-underline-offset:3px }
+@media(max-width:480px) { #rx-filter button { padding:9px 8px; font-size:12px } }

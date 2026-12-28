@@ -1,6 +1,8 @@
 """Build aggregate dashboard indexes offline. Never publish source records."""
 from collections import Counter
+import hashlib
 import json
+import re
 import os
 from pathlib import Path
 
@@ -55,6 +57,46 @@ def index(root, card):
     return timeline.index_path(root, card).with_suffix(".redemption.json")
 
 
+SECTIONS = {
+    "pay-codes": "Pay Codes", "redemptions": "Redemptions", "summary": "Disbursements",
+    "issuers": "Issuers", "redeemers": "Redeemers", "selfie": "Selfies",
+    "signature": "Signatures", "location": "Location maps", "stamps": "Stamps",
+    "messages": "Messages", "destinations": "Destinations", "splashes": "Splashes",
+    "integrity": "Integrity & omissions",
+}
+
+
+def directory_index(root, card):
+    return index(root, card).with_suffix(".directories.json")
+
+
+def directories(root, card):
+    if not card.get("herd_site") or (card.get("timeline") or {}).get("kind") != "paired":
+        return {}
+    try:
+        data = json.loads(directory_index(root, card).read_text())
+        if data["identity"] == card["identity"] and data["timeline"] == card["timeline"]:
+            return {slug: digest for slug, digest in data["hashes"].items()
+                    if slug in SECTIONS and re.fullmatch("[0-9a-f]{64}", digest)}
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        pass
+    return {}
+
+
+def combined_page(root, card, path):
+    slug = path.removesuffix("index.html").removesuffix("/")
+    if slug not in SECTIONS or path not in (slug + "/", slug + "/index.html"):
+        return None
+    digest = directories(root, card).get(slug)
+    if digest:
+        file = directory_index(root, card).with_name(digest + ".html")
+        if file.is_file() and not file.is_symlink():
+            content = file.read_bytes()
+            if hashlib.sha256(content).hexdigest() == digest:
+                return content
+    return None
+
+
 def display(root, card, path):
     base = card["presentation"]
     if base["layout"] != "journal" or (card.get("timeline") or {}).get("kind") not in ("claims", "paired"):
@@ -66,7 +108,7 @@ def display(root, card, path):
         summaries = data["summaries"]
         source = path.partition("/")[0] if "/" in path else ""
         overview = path in ("", "index.html", source + "/", source + "/index.html")
-        options = dict(title=card["title"], paired=card["timeline"]["kind"] == "paired",
+        options = dict(title=card["title"], directories=list(directories(root, card)), paired=card["timeline"]["kind"] == "paired",
                        summary=summaries.get(source) if overview else None)
         return dict(base, sections={}, redemption=options)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
