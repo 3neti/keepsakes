@@ -11,7 +11,7 @@
 | Collect pages across archives | [Selection tray](user-manual/selection-tray.md) |
 | Make an album or play a slideshow | [Albums](user-manual/albums.md) |
 | Write a story or identify a person | [People, places and stories](user-manual/stories.md) |
-| Find a login, key or backup | [Owner’s handbook](owners-handbook/index.md) |
+| Find a login, key or backup | [Credentials](owners-handbook/credential-locations.md) · [Recovery checklist](owners-handbook/readiness.md) |
 | Recover access after an outage or a lost Mac | [Emergency guide](emergency/index.md) |
 
 **Keep an offline copy.** In Finder press Command–Shift–G, enter `~/InstanceKeepsakes/handbook/` and open `START-HERE.html`. Use Command–F to search the whole book. The emergency PDF works without the application.

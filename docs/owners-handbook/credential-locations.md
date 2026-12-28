@@ -7,9 +7,9 @@
 | What you need | Where to look |
 | --- | --- |
 | Keepsakes password | Check the Mac’s Passwords app or the browser’s saved passwords for `keepsakes.test`, if you chose to save it. The app stores a verifier. It cannot show the original password. |
-| Second factor | Look for **My Keepsakes Local** in the authenticator used at enrollment. Use the code for the enrolled account. |
-| One-time recovery code | Look in the separate record made during setup. Each code works once and still requires the password. |
-| DigitalOcean console | Use your DigitalOcean account and its own MFA. Check saved logins for the provider domain. A Spaces access key cannot sign you into the dashboard. |
+| Second factor | Look for **My Keepsakes Local** in the authenticator used at enrollment. After entering your password, type the current six digits. |
+| One-time recovery code | Look in the separate record made during setup. After your password choose **Use a recovery code instead**. Each works once. |
+| DigitalOcean console | Use your DigitalOcean account and its own MFA if enabled. Check saved logins for the provider domain. A Spaces access key cannot sign you into the dashboard. |
 | Spaces application credentials | In Finder open `~/.config/instance-keepsakes/`. Consult the private locator for the separate read and backup filenames. |
 | Decryption identity | The same protected configuration directory may contain several `.agekey` files. Match the key to the archive using the private inventory. |
 | Saved recovery passphrase | Consult the independent record made when protecting `recovery/saved-identity.age`. The encrypted file does not reveal the phrase. |

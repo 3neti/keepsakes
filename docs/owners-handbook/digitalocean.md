@@ -5,7 +5,7 @@
 1. Open the [DigitalOcean dashboard](https://cloud.digitalocean.com/) in a trusted browser. This step requires internet access. Sign in to the team recorded in the private inventory.
 2. Open **Spaces** and match the bucket name and region to `~/InstanceKeepsakes/handbook/private-inventory.yml`. If the list is empty, check the account and team before creating anything.
 3. For Saved backups look under `saved/`. Match the encrypted filename to `~/InstanceKeepsakes/recovery/saved-sync.json`. A different collection may use a different layout. Record observations in the private backup inventory.
-4. To review service access, locate the Spaces access keys and match each key’s purpose, bucket scope and permissions to the private locator. Avoid displaying secret values. Keep the read credential separate from the credential used by the backup job.
+4. To review service access, open [Spaces Object Storage → Access Keys](https://docs.digitalocean.com/products/spaces/how-to/manage-access/) and match each key’s purpose, bucket scope and permissions to the private locator. Avoid displaying secret values. Keep the read credential separate from the credential used by the backup job.
 
 ## Know which access you need
 

@@ -31,6 +31,7 @@ nav:
       - Architecture and files: owners-handbook/index.md
       - Credentials: owners-handbook/credential-locations.md
       - DigitalOcean Spaces: owners-handbook/digitalocean.md
+      - Recovery readiness: owners-handbook/readiness.md
       - Backup and recovery: owners-handbook/backups.md
       - New Mac: owners-handbook/installation.md
       - Troubleshooting: owners-handbook/troubleshooting.md
