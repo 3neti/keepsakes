@@ -21,7 +21,10 @@ The strict build uses native Material with local assets, no remote fonts or plug
 It externalizes inline scripts for the viewer's content security policy, then builds
 `~/InstanceKeepsakes/handbook/site/`, a standalone `START-HERE.html`, the combined
 `Field-Guide.pdf`, separate user and owner PDFs and a one-page `START-HERE.pdf`.
-Only the generated `site/` directory is served, under the normal viewer access controls.
+With built-in login, choose **Help & User Manual** before signing in. Anyone who
+can reach this viewer can read the generated `site/` directory including the PDF.
+Keep its contents suitable for public access. External authentication gateways
+retain their own access controls.
 For other data roots provision that directory at `KEEPSAKES_DATA_DIR/handbook/site/`.
 Keep all other handbook files outside it. The application has no runtime MkDocs dependency.
 

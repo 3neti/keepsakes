@@ -375,6 +375,8 @@ async def manual(request: Request, path: str):
     if path.startswith("/") or ".." in path.split("/") or "\\" in path:
         return Response(status_code=404)
     response = await StaticFiles(directory=folder, html=True).get_response(path or ".", request.scope)
+    if getattr(request.state, "public_manual", False):
+        return response
     if settings.cloud and response.status_code == 200 and response.media_type == "text/html":
         html = await asyncio.to_thread(Path(response.path).read_text)
         return HTMLResponse(html.replace("</head>", '<script src="/static/session.js" defer></script></head>', 1))

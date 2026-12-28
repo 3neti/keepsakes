@@ -105,7 +105,21 @@ async def check():
             assert scope in (await client.get("/timeline")).text
             assert (await client.post("/auth/logout")).status_code == 204
             assert not Login(folder).active(token)
-            assert (await client.get("/manual/")).status_code == 401
+            page = await client.get("/auth/login")
+            assert 'href="/manual/">Help &amp; User Manual' in page.text
+            guide = await client.get("/manual/")
+            assert guide.status_code == 200 and "Field guide" in guide.text
+            assert "/static/session.js" not in guide.text
+            assert "no-store" in guide.headers["cache-control"]
+            assert "img-src 'self' data:" in guide.headers["content-security-policy"]
+            (manual / "Field-Guide.pdf").write_bytes(b"guide")
+            assert (await client.get("/manual/Field-Guide.pdf")).content == b"guide"
+            (manual.parent / "PRIVATE-LOCATOR.html").write_text("private")
+            for path in ("PRIVATE-LOCATOR.html", "%2e%2e/PRIVATE-LOCATOR.html"):
+                assert (await client.get("/manual/" + path)).status_code == 404
+            for path in ("/", "/saved", "/view/9101/", "/static/session.js", "/manual-other"):
+                assert (await client.get(path)).status_code == 401
+            assert (await client.post("/manual/")).status_code == 401
             await login()
             assert (await verify(otp)).status_code == 200
             assert (await verify(recovery)).status_code == 303

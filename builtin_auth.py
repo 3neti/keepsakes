@@ -191,6 +191,9 @@ class Login:
             result.delete_cookie(COOKIE, secure=True, httponly=True)
             return result
         if not await run_in_threadpool(self.active, token):
+            if request.method == "GET" and request.scope["path"].startswith("/manual/"):
+                request.state.public_manual = True
+                return await call_next(request)
             if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
                 return RedirectResponse("/auth/login", 303)
             return Response(status_code=401)
