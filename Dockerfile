@@ -6,10 +6,10 @@ RUN pip install --no-cache-dir -r requirements-cloud.txt
 
 FROM deps
 ENV APP_ENV=production PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 KEEPSAKES_MODE=cloud APP_PORT=8080 KEEPSAKES_DATA_DIR=/data
-COPY stories.py places.py app.py people.py albums.py timeline.py settings.py personal.py library_search.py cloud_view.py saved_backup.py saved_sync.py backup_worker.py ./
+COPY redemption.py stories.py places.py app.py people.py albums.py timeline.py settings.py personal.py library_search.py cloud_view.py saved_backup.py saved_sync.py backup_worker.py ./
 COPY static/photoswipe/ static/photoswipe/
 COPY static/justified-layout/ static/justified-layout/
-COPY static/album.js static/journal.js static/
+COPY static/redemption.js static/redemption.css static/album.js static/journal.js static/
 COPY static/gallery.js static/gallery.css static/
 COPY static/people.js static/albums.js static/albums.css static/timeline.js static/library.css static/library.js static/covers.svg static/session.js static/personal.css static/personal.js static/
 COPY static/dashboard.css static/lake.svg static/story-print.css static/stories.js static/places.js static/geography.json static/map.js static/map.css static/

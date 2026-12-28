@@ -10,7 +10,6 @@ import tomllib
 from contextlib import closing
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from functools import partial
 from html import escape
 from http.client import HTTPConnection, HTTPException
 from pathlib import Path
@@ -31,6 +30,7 @@ from people import PersonEdit, birthdays, people
 from settings import Settings, environment
 from library_search import LibrarySearch
 import timeline
+import redemption
 
 search_index = LibrarySearch()
 atexit.register(search_index.close)
@@ -177,6 +177,9 @@ def decorate(content, display=None):
                b'<script defer src="/static/places.js"></script>'
                b'<script defer src="/static/people.js"></script>'
                b'<script defer src="/static/personal.js"></script>')
+    if "redemption" in display:
+        assets = (b'<link rel="stylesheet" href="/static/redemption.css">'
+                  b'<script defer src="/static/redemption.js"></script>') + assets
     if "lightbox" in display["widgets"]:
         assets += b'<link rel="stylesheet" href="/static/photoswipe/photoswipe.css">'
     if display["layout"] != "standard" or "lightbox" in display["widgets"]:
@@ -421,6 +424,9 @@ async def view(port: int, path: str, request: Request):
             or any(part in {".", ".."} for part in path.split("/"))
             or not re.fullmatch(r"[\w./ -]*", path) or path.startswith("/")):
         return PlainTextResponse("Unknown collection or path", status_code=404)
+    def render_page(content):
+        return decorate(content, redemption.display(CATALOG.parent, cards[port], path))
+
     if cards[port].get("herd_site") or (settings.cloud and not settings.herd):
         if cards[port].get("herd_site"):
             from cloud_view import Collection
@@ -432,8 +438,7 @@ async def view(port: int, path: str, request: Request):
             if port not in collections:
                 return Response(status_code=404)
             collection = collections[port]
-        response = await asyncio.to_thread(collection.response, path, request,
-                                           partial(decorate, display=cards[port]["presentation"]))
+        response = await asyncio.to_thread(collection.response, path, request, render_page)
         response.headers["Content-Security-Policy"] = VIEW_POLICY
         return response
     headers = {"Accept-Encoding": "identity"}
@@ -466,7 +471,7 @@ async def view(port: int, path: str, request: Request):
             and out.get("content-type", "").startswith("text/html") and "content-encoding" not in out):
         content = b"".join([chunk async for chunk in chunks()])
         out.pop("content-length", None)
-        return Response(decorate(content, cards[port]["presentation"]), headers=out)
+        return Response(render_page(content), headers=out)
     return StreamingResponse(chunks(), status_code=upstream.status_code, headers=out)
 
 

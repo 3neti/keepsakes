@@ -1,0 +1,90 @@
+"""Build aggregate dashboard indexes offline. Never publish source records."""
+from collections import Counter
+import json
+import os
+from pathlib import Path
+
+import timeline
+
+
+def summarize(folder):
+    def read(name):
+        return json.loads((folder / (name + ".json")).read_text())
+
+    records = read("redemptions")["records"]
+    paid = [row for row in records if row["status"] == "succeeded"]
+    amounts = [row for row in paid if row.get("disbursed_amount_minor") is not None]
+    if any(row["currency"] != "PHP" for row in amounts):
+        raise ValueError("Expected PHP disbursements")
+    images = Counter(row["requirement"] for row in read("claim-evidence")["records"])
+    contacts = {row["mobile"] for row in read("redeemer-contacts")["records"]}
+    counts = dict(codes=len(read("pay-codes")["pay_codes"]), claims=len(records),
+                  succeeded=len(paid), minor=sum(row["disbursed_amount_minor"] for row in amounts),
+                  selfie=images["selfie"], signature=images["signature"], location=images["location"])
+    return counts, contacts
+
+
+def build(root, card, folders):
+    expected = ["primary", "commercial"] if card["timeline"]["kind"] == "paired" else [""]
+    if list(folders) != expected:
+        raise ValueError("Unexpected source layout")
+    site = timeline.inside(root, card["search"]).parent.parent
+    events, missing = timeline.entries(root, [card])
+    if missing:
+        raise ValueError("Build the timeline first")
+    totals, numbers, summaries = Counter(), set(), {}
+    for source, folder in folders.items():
+        counts, phones = summarize(folder)
+        if not (site/source/"index.html").is_file():
+            raise ValueError("Missing source overview")
+        totals.update(counts)
+        numbers.update(phones)
+        summaries[source] = dict(counts, mobiles=len(phones))
+    summaries[""] = dict(totals, mobiles=len(numbers))
+    for source, summary in summaries.items():
+        prefix = card["url"] + (source + "/" if source else "")
+        rows = [event for event in events if event["url"].startswith(prefix)]
+        if len(rows) != summary["claims"]:
+            raise ValueError("Timeline and archive counts disagree")
+        summary["recent"] = [{k: row[k] for k in ("title", "date", "status", "url", "thumb")}
+                             for row in rows[:4]]
+    return dict(identity=card["identity"], timeline=card["timeline"], summaries=summaries)
+
+
+def index(root, card):
+    return timeline.index_path(root, card).with_suffix(".redemption.json")
+
+
+def display(root, card, path):
+    base = card["presentation"]
+    if base["layout"] != "journal" or (card.get("timeline") or {}).get("kind") not in ("claims", "paired"):
+        return base
+    try:
+        data = json.loads(index(root, card).read_text())
+        if data["identity"] != card["identity"] or data["timeline"] != card["timeline"]:
+            return base
+        summaries = data["summaries"]
+        source = path.partition("/")[0] if "/" in path else ""
+        overview = path in ("", "index.html", source + "/", source + "/index.html")
+        options = dict(title=card["title"], paired=card["timeline"]["kind"] == "paired",
+                       summary=summaries.get(source) if overview else None)
+        return dict(base, sections={}, redemption=options)
+    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+        return base
+
+
+if __name__ == "__main__":
+    import argparse
+    import app
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("port", type=int)
+    parser.add_argument("snapshots", type=Path, nargs="+", help="Single snapshot or primary then commercial")
+    args = parser.parse_args()
+    os.umask(0o077)
+    card, = [c for c in app.read_catalog(app.CATALOG, include_herd=True) if c["port"] == args.port]
+    sources = {"claims": [""], "paired": ["primary", "commercial"]}[card["timeline"]["kind"]]
+    root = app.CATALOG.parent
+    result = build(root, card, dict(zip(sources, args.snapshots, strict=True)))
+    timeline.write_index(index(root, card), result)
+    print({key: value for key, value in result["summaries"][""].items() if key != "recent"})

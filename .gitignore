@@ -98,3 +98,7 @@
 !/tests/paired_archive.py
 !/tests/paired_archive.cjs
 !/paired.py
+!/redemption.py
+!/static/redemption.css
+!/static/redemption.js
+!/tests/test_redemption.py
