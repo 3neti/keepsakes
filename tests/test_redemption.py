@@ -1,3 +1,4 @@
+import hashlib
 import json
 from pathlib import Path
 import tempfile
@@ -9,6 +10,23 @@ import timeline
 
 
 class RedemptionTests(unittest.TestCase):
+    def test_private_previews_require_matching_collection_and_image_digest(self):
+        directory = self.root/"timelines/rider-previews"
+        directory.mkdir(parents=True, exist_ok=True)
+        image = bytes.fromhex("89504e470d0a1a0a") + b"example"
+        digest = hashlib.sha256(image).hexdigest()
+        path = f"rider-previews/{digest}.png"
+        file = directory/f"{digest}.png"
+        file.write_bytes(image)
+        index = dict(identity="example", timeline=self.card["timeline"], records={"code": {"image": digest}})
+        (directory/"9000.json").write_text(json.dumps(index))
+        self.assertEqual(redemption.preview_bytes(self.root, self.card, path), image)
+        for change in [dict(identity="old"), dict(port=9001), dict(timeline={})]:
+            self.assertIsNone(redemption.preview_bytes(self.root, self.card | change, path))
+        self.assertIsNone(redemption.preview_bytes(self.root, self.card, "../" + path))
+        file.write_bytes(image + b"tampered")
+        self.assertIsNone(redemption.preview_bytes(self.root, self.card, path))
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)

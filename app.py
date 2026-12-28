@@ -434,6 +434,14 @@ async def view(port: int, path: str, request: Request):
             or not re.fullmatch(r"[\w./ -]*", path) or path.startswith("/")):
         return PlainTextResponse("Unknown collection or path", status_code=404)
 
+    if path.startswith("rider-previews/"):
+        body = await asyncio.to_thread(redemption.preview_bytes, CATALOG.parent, cards[port], path)
+        if body is None:
+            return Response(status_code=404)
+        return Response(body if request.method == "GET" else b"", media_type="image/png",
+                        headers={"Content-Length": str(len(body)), "Cache-Control": "private, no-store",
+                                 "Content-Security-Policy": VIEW_POLICY})
+
     def render_page(content):
         display = redemption.display(CATALOG.parent, cards[port], path, content)
         spans = periods.lookup(CATALOG.parent, cards[port], path)

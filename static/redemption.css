@@ -123,3 +123,12 @@
 .rx .rx-exhibit { text-align:center; margin-top:12px }
 .rx .rx-exhibit .rx-stamp img { margin:auto; height:235px }
 .rx .rx-museum [hidden] { display:none }
+
+.rx .rx-web { display:flex; flex-wrap:wrap; align-items:center; gap:16px; background:#f1f5ef; color:#203c35; padding:14px; border-radius:12px; margin:12px 0; overflow-wrap:anywhere }
+.rx .rx-web > div { flex:1 1 210px; min-width:0 }
+.rx .rx-web small { display:flex; align-items:center; gap:7px; font-size:12px; color:#466453; margin:6px 0 }
+.rx .rx-web .rx-icon { width:18px; height:18px; object-fit:contain }
+.rx .rx-web .rx-cover { width:150px; max-height:160px; object-fit:contain; border-radius:8px }
+.rx .rx-web p { font-size:14px; margin:6px 0 }
+.rx .md-typeset .rx-domain .rx-cover { width:100%; max-height:92px; object-fit:contain; border-radius:5px }
+.rx .rx-domain strong { font-size:12px; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden }

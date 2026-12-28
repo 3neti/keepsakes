@@ -164,6 +164,34 @@ def publish_riders(root, card, summaries):
                                                        records=records))
 
 
+def previews(root, card):
+    try:
+        path = timeline.inside(root, f"timelines/rider-previews/{card['port']}.json")
+        data = json.loads(path.read_text())
+        if data["identity"] == card["identity"] and data["timeline"] == card["timeline"]:
+            return data["records"]
+    except (ValueError, OSError, TypeError, KeyError):
+        pass
+    return {}
+
+
+def preview_bytes(root, card, path):
+    match = re.fullmatch(r"rider-previews/([0-9a-f]{64})[.]png", path)
+    if not match:
+        return None
+    digest = match[1]
+    try:
+        if any(digest in (row.get("image"), row.get("icon")) for row in previews(root, card).values()):
+            file = timeline.inside(root, "timelines/" + path)
+            if file.stat().st_size <= 1024*1024:
+                body = file.read_bytes()
+                if body.startswith(b"\x89PNG\r\n\x1a\n") and hashlib.sha256(body).hexdigest() == digest:
+                    return body
+    except (OSError, ValueError, TypeError, AttributeError):
+        pass
+    return None
+
+
 def page_riders(root, card, path, content):
     if not re.fullmatch(r"(?:(?:primary|commercial)/)?(?:redeemers|issuers|pay-codes|redemptions|stamps|destinations)/.*", path):
         return {}
@@ -175,6 +203,10 @@ def page_riders(root, card, path, content):
         for href in re.findall(rb'<a [^>]*href="([./a-z0-9-]+/)"', content):
             targets.add(urljoin("/" + path, href.decode()).lstrip("/"))
         records = {key: data["records"][key] for key in targets if key in data["records"]}
+        snapshots = previews(root, card)
+        for key, record in records.items():
+            if record.get("domain") and snapshots.get(key, {}).get("domain") == record["domain"]:
+                record["preview"] = snapshots[key]
         supplement = stamps.load(root, card)
         if supplement:
             for key, record in records.items():

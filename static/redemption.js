@@ -164,19 +164,43 @@
     };
     return;
   }
+  function previewImage(parent, digest, cls) {
+    if (!/^[a-f0-9]{64}$/.test(digest)) return;
+    const img = add(parent, 'img', '', cls);
+    img.loading = 'lazy';
+    img.alt = '';
+    img.src = root + 'rider-previews/' + digest + '.png';
+  }
+  function previewCard(parent, record) {
+    const data = record.preview;
+    if (!data) return add(parent, 'small', 'No saved web preview');
+    const card = add(parent, 'div', '', 'rx-web');
+    previewImage(card, data.image, 'rx-cover');
+    const copy = add(card, 'div');
+    const origin = add(copy, 'small');
+    previewImage(origin, data.icon, 'rx-icon');
+    add(origin, 'span', record.domain);
+    add(copy, 'strong', data.title);
+    if (data.description) add(copy, 'p', data.description);
+    add(copy, 'small', (data.og ? 'Open Graph' : 'Page metadata') + ' · Captured ' + data.date);
+    return card;
+  }
   if (parts[0] === 'destinations') {
-    const note = add(article, 'p', 'Open Graph titles, descriptions and images were not archived. Destinations are shown offline.');
+    const note = add(article, 'p', 'These offline previews were collected after export. The original pages may have looked different at redemption.');
     article.querySelector('h1')?.after(note);
     const seen = new Set();
     for (const h of article.querySelectorAll('h2')) {
       const code = localCode(h.querySelector('a'));
       const record = riders[code];
-      if (!record?.domain || seen.has(record.stampImage) || !record.stampImage) continue;
+      if (!record?.domain) continue;
+      const preview = previewCard(article, record);
+      h.after(preview);
+      if (seen.has(record.stampImage) || !record.stampImage) continue;
       const slot = document.createElement('div');
       add(slot, 'small', 'Associated stamp · ' + record.domain);
       if (originalStamp(slot, code)) {
         seen.add(record.stampImage);
-        h.after(slot);
+        preview.after(slot);
       }
     }
   }
@@ -206,7 +230,11 @@
     const destination = add(row, 'td');
     if (data.domain) {
       const tile = link(destination, '', root + code + '#splash', 'rx-domain');
-      add(tile, 'small', 'URL');
+      if (data.preview) {
+        previewImage(tile, data.preview.image || data.preview.icon, 'rx-cover');
+        add(tile, 'strong', data.preview.title);
+        add(tile, 'small', 'Captured ' + data.preview.date);
+      } else add(tile, 'small', 'URL');
       add(tile, 'span', data.domain);
       tile.title = 'View the archived destination on this Pay Code';
     } else destination.textContent = '—';
@@ -297,6 +325,13 @@
   const detail = /^(claim|pay-code|redeemer)-[0-9]+$/.test(parts[1] || '');
   if (detail) {
     document.body.classList.add('rx-detail');
+    if (parts[0] === 'pay-codes') {
+      const record = riders[location.pathname.slice(root.length).replace(/index[.]html$/, '')];
+      const label = [...article.querySelectorAll('p > strong')].find(el => el.textContent.trim() === 'Destination');
+      if (record?.preview && label?.parentElement.nextElementSibling) {
+        label.parentElement.nextElementSibling.after(previewCard(article, record));
+      }
+    }
     const stampHeading = article.querySelector('#stamp');
     if (stampHeading) {
       const code = parts[0] === 'pay-codes' ? source + '/' + parts.slice(0,2).join('/') + '/' :
