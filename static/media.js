@@ -1,7 +1,7 @@
-export async function openGallery(items, selected) {
+export async function openGallery(items, selected, returnFocus) {
   const {default: PhotoSwipe} = await import('./photoswipe/photoswipe.esm.min.js');
   if (!selected.img.isConnected) return;
-  const opener = selected.link || selected.img;
+  const opener = returnFocus || selected.link || selected.img;
   opener.focus({preventScroll: true});
   if (document.querySelector('.pswp')) return;
   const stamp = selected.group === 'Stamps';
@@ -53,11 +53,24 @@ export async function openGallery(items, selected) {
         const caption = document.createElement('span');
         caption.setAttribute('aria-live', 'polite');
         const action = document.createElement('a');
-        bar.append(caption, action);
+        const organize = document.createElement('button');
+        organize.type = 'button';
+        organize.textContent = 'Organize';
+        bar.append(caption, action, organize);
         viewer.on('change', () => {
           const item = slides[viewer.currIndex];
           caption.textContent = item.alt;
           caption.title = item.alt;
+          const personal = window.KeepsakePersonal;
+          const pages = personal?.sources(item.link, sourcePage(item)) || [];
+          organize.hidden = !pages.length;
+          action.hidden = pages.length > 1;
+          organize.onclick = () => {
+            viewer.on('destroy', () => setTimeout(() => {
+              personal.organize(pages, () => openGallery(items, item, opener));
+            }, 0));
+            viewer.close();
+          };
           action.href = item.detail || item.src;
           action.textContent = item.detail ? item.label : 'Open image';
         });
@@ -75,6 +88,16 @@ function localMedia(value) {
   try { url = new URL(value, location.href); } catch { return; }
   if (url.origin === location.origin && /^\/view\/\d+\//.test(url.pathname) &&
       !url.search && !url.username && !url.password) return url;
+}
+
+function sourcePage(item) {
+  const path = localMedia(item.src)?.pathname || '';
+  const claim = path.match(/^(\/view\/\d+\/(?:primary\/|commercial\/)?)assets\/pay-code-\d+\/(claim-\d+)\//);
+  if (claim) return claim[1] + 'redemptions/' + claim[2] + '/';
+  if (item.detail) return item.detail;
+  if (/^\/view\/\d+\/(?:primary\/|commercial\/)?(?:item|vouchers|pay-codes|redemptions)\/[^/]+\/$/.test(location.pathname)) {
+    return location.pathname;
+  }
 }
 
 function libraryEntry(link) {

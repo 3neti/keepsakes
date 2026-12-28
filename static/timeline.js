@@ -33,6 +33,10 @@ import {statusBadge} from './widgets.js';
     window.KeepsakePeople?.button(actions, page);
     window.KeepsakePlaces?.button(actions, page);
     window.KeepsakeStories?.button(actions, {...page,day:item.date.slice(0,10)});
+    const organize = add(actions, 'button', 'Favorite & notes');
+    organize.dataset.organize = item.url;
+    organize.dataset.day = item.date.slice(0,10);
+    organize.dataset.notesOnly = '';
     if (item.thumb) {
       link.dataset.media = item.large || '';
       link.title = 'Enlarge image with Space · Open record with Enter';

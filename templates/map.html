@@ -2,15 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+{% include 'actions.html' %}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Memory Map · {{ app_name }}</title>
 <link rel="stylesheet" href="/static/library.css">
 
 {% if cloud %}<script src="/static/session.js" defer></script>{% endif %}
 <link rel="stylesheet" href="/static/map.css">
-<link rel="stylesheet" href="/static/albums.css">
-<script src="/static/albums.js" defer></script>
-<script src="/static/places.js" defer></script>
 <script src="/static/map.js" defer></script>
 <link rel="stylesheet" href="/static/shell.css">
 <script defer src="/static/shell.js"></script>

@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+{% include 'actions.html' %}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Unified Rider Gallery · {{ app_name }}</title>
 <link rel="stylesheet" href="/static/library.css">
@@ -42,6 +43,7 @@
         <h2 dir="auto">{{ item.title }}</h2>
         {% if item.text %}<p>{{ item.text }}</p>{% endif %}
         {% if item.caption %}<small>{{ item.caption }}</small>{% endif %}
+        <button type="button" class="ks-organize-btn" data-organize="">Organize</button>
         <details>
           <summary>Pay Codes ({{ item.uses|length }})</summary>
           {% for use in item.uses %}

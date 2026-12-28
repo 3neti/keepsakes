@@ -70,6 +70,7 @@
 !/riders.py
 !/templates/riders.html
 !/static/riders.js
+!/templates/actions.html
 !/templates/shell.html
 !/static/shell.js
 !/static/shell.css

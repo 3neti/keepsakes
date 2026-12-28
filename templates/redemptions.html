@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+{% include 'actions.html' %}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Unified Redemptions · {{ app_name }}</title>
 <link rel="stylesheet" href="/static/library.css">
@@ -56,7 +57,7 @@
       <span>{{ r.date }}<small>{{ r.basis }} · Manila</small></span>
       <span>{{ r.label }}<small><a href="{{ r.code_url }}">{{ r.voucher }} ↗</a></small></span>
       <span>{% if r.profile %}<a href="{{ r.profile }}">{{ r.mask }} ↗</a>{% else %}Unmatched{% endif %}<small data-badge>{{ r.status|replace('_',' ')|capitalize }}</small></span>
-      <span><a href="{{ r.url }}">{{ r.claim }} ↗</a><small>{{ r.evidence|join(' · ')|replace('location','map') or 'No archived images' }}</small></span>
+      <span><a href="{{ r.url }}">{{ r.claim }} ↗</a><small>{{ r.evidence|join(' · ')|replace('location','map') or 'No archived images' }}</small><button type="button" class="ks-organize-btn" data-organize="{{ r.url }}" data-day="{{ r.date[:10] }}" aria-label="Organize {{ r.label }} {{ r.claim }}">Organize</button></span>
       <strong>{{ '₱{:,.2f}'.format(r.amount / 100) if r.amount is not none else '—' }}</strong>
     </li>
     {% endfor %}

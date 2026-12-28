@@ -77,6 +77,85 @@
     };
   }
 
+  function organizers(bar, page) {
+    window.KeepsakeAlbums?.button(bar, page);
+    window.KeepsakePeople?.button(bar, page);
+    window.KeepsakePlaces?.button(bar, page);
+    window.KeepsakeStories?.button(bar, page);
+  }
+
+  let refreshCurrent;
+  function record(value, day) {
+    if (!value) return;
+    try {
+      const url = new URL(value, location.href);
+      if (url.origin !== location.origin || url.search || url.username || url.password) return;
+      const match = url.pathname.match(/^\/view\/(\d+)\/(.+\/)(?:index.html)?$/);
+      if (!match) return;
+      const path = decodeURIComponent(match[2]);
+      const title = path.slice(0,-1).split('/').join(' · ').slice(0,300);
+      return {port:Number(match[1]), path, title, day, href:url.pathname};
+    } catch { return; }
+  }
+
+  function sources(node, url, day) {
+    const tile = node?.closest('article[data-kind]');
+    if (!tile) return [record(url, day)].filter(Boolean);
+    const pages = new Map();
+    for (const use of tile.querySelectorAll('.usage:not([hidden])')) {
+      const page = record(use.querySelector('a')?.href);
+      if (!page) continue;
+      page.title = [use.dataset.label, page.title].filter(Boolean).join(' · ').slice(0,300);
+      pages.set(page.port + '/' + page.path, page);
+    }
+    return [...pages.values()];
+  }
+
+  function organize(pages, done, notesOnly = false) {
+    if (!pages.length) return;
+    const dialog = add(document.body, 'dialog', '', {className:'ks-organize'});
+    dialog.setAttribute('aria-label', 'Organize source record');
+    dialog.onclose = () => { dialog.remove(); done?.(); };
+    add(dialog, 'button', 'Close', {onclick:() => dialog.close()});
+    add(dialog, 'h2', notesOnly ? 'Favorite & notes' : 'Organize');
+    add(dialog, 'p', 'Changes apply to the source page and all its images.');
+    const select = add(dialog, 'select', '', {hidden:pages.length === 1});
+    select.setAttribute('aria-label', 'Source record');
+    add(select, 'option', 'Choose a Pay Code', {value:'', disabled:true, selected:true});
+    pages.forEach((page,index) => add(select,'option',page.title,{value:String(index)}));
+    const body = add(dialog,'div','');
+    async function show(page) {
+      const section = document.createElement('div');
+      body.replaceChildren(section);
+      add(section,'a',page.title,{href:page.href});
+      const row = add(section,'div','Loading…',{className:'ks-row'});
+      function draw(state) {
+        row.replaceChildren();
+        controls(row, {...page, ...state}, result => {
+          draw(result);
+          const current = record(location.href.split('?')[0]);
+          if (page.port === current?.port && page.path === current.path) refreshCurrent?.(result);
+        });
+        if (!notesOnly) organizers(row, {port:page.port,path:page.path,title:page.title,day:page.day});
+      }
+      try { draw(await api('read',{port:page.port,path:page.path})); }
+      catch (error) { row.textContent = error.message; }
+    }
+    select.onchange = () => show(pages[select.value]);
+    if (select.hidden) show(pages[0]);
+    dialog.showModal();
+  }
+
+  const presentation = document.querySelector('meta[name="ks-presentation"]');
+  if (!presentation || JSON.parse(presentation.content).widgets.includes('saved')) {
+    window.KeepsakePersonal = {sources, organize};
+    document.addEventListener('click', event => {
+      const button = event.target.closest('[data-organize]');
+      if (button) organize(sources(button, button.dataset.organize, button.dataset.day),
+        undefined, button.hasAttribute('data-notes-only'));
+    });
+  }
+
   async function collection() {
     const header = document.querySelector('.md-header__inner');
     const shell = document.getElementById('ks-shell');
@@ -119,11 +198,9 @@
       });
     }
     if (display && !display.widgets.includes('saved')) return;
-    window.KeepsakeAlbums?.button(bar, {...key, title});
-    window.KeepsakePeople?.button(bar, {...key, title});
-    window.KeepsakePlaces?.button(bar, {...key, title});
-    window.KeepsakeStories?.button(bar, {...key, title});
+    organizers(bar, {...key, title});
     if (!shell) add(bar, 'a', 'Saved', {href: '/saved'});
+    refreshCurrent = draw;
     const buttons = add(bar, 'div', '', {className: 'ks-row'});
     function draw(state) {
       buttons.replaceChildren();

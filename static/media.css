@@ -8,7 +8,7 @@
   color: #fff; font: 15px/1.4 system-ui, sans-serif; pointer-events: none; box-sizing:border-box;
 }
 .pswp__archive span { overflow: hidden; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; line-height:1.35; overflow-wrap:anywhere; }
-.pswp__archive a {
+.pswp__archive :is(a,button) {
   font-size:14px; white-space:nowrap; text-align:center;
   flex: none; pointer-events: auto; border: 1px solid #ffffff85; border-radius: 24px;
   padding: 9px 16px; background: #163c38; color: #fff; text-decoration: none;
@@ -19,6 +19,13 @@
 main a[data-media] img { cursor:zoom-in }
 @media (max-width:520px) {
   .pswp .pswp__archive { font-size:13px; padding-inline:10px; gap:8px }
-  .pswp .pswp__archive a { padding:9px 11px; font-size:13px }
+  .pswp .pswp__archive :is(a,button) { padding:9px 11px; font-size:13px }
 }
 @media print { .pswp { display:none!important } }
+
+.pswp__archive button { cursor:pointer; font-family:inherit }
+.pswp__archive [hidden] { display:none }
+@media (max-width:520px) {
+  .pswp .pswp__archive:has(button:not([hidden])) { flex-wrap:wrap; gap:5px }
+  .pswp__archive:has(button:not([hidden])) span { flex-basis:100%; text-align:center; -webkit-line-clamp:2 }
+}

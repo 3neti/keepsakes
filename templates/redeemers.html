@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+{% include 'actions.html' %}
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Unified Redeemers · {{ app_name }}</title>
 <link rel="stylesheet" href="/static/library.css">
@@ -16,7 +17,7 @@
 <ol>
 {% for row in rows %}
   <li data-day="{{ row.date[:10] }}" data-minor="{{ row.amount if row.amount is not none else '' }}"><span>{{ row.date }}<small>{{ row.basis }} · Manila</small></span>
-    <a href="{{ row.url }}">{{ row.label }}<small>{{ row.claim }} ↗</small></a>
+    <span><a href="{{ row.url }}">{{ row.label }}<small>{{ row.claim }} ↗</small></a><button type="button" class="ks-organize-btn" data-organize="{{ row.url }}" data-day="{{ row.date[:10] }}" aria-label="Organize {{ row.label }} {{ row.claim }}">Organize</button></span>
     <span data-badge>{{ row.status|replace('_',' ')|capitalize }}</span>
     <strong>{{ '₱{:,.2f}'.format(row.amount / 100) if row.amount is not none else '—' }}</strong></li>
 {% endfor %}

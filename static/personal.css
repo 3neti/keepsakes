@@ -28,3 +28,20 @@
 #ks-tools .ks-sections nav { position:absolute; left:0; top:calc(100% + 5px); width:min(180px,52vw); z-index:5; background:#fffef9; color:#214e40; border:1px solid #bac9bb; box-shadow:0 8px 20px #214e4020; border-radius:12px; padding:5px }
 #ks-tools .ks-sections nav a { display:block; padding:9px; border-radius:7px; text-decoration:none; overflow-wrap:anywhere }
 #ks-tools .ks-sections a:is(:hover,:focus-visible,[aria-current]) { background:#e1eee6; color:#17433e }
+
+button.ks-organize-btn,.ks-organize > button {
+  cursor:pointer; border:1px solid #bac9bb; border-radius:18px; background:#fffef9;
+  color:#214e40; padding:6px 12px; font:600 14px/1.4 system-ui; margin:5px 0;
+}
+button.ks-organize-btn:hover,.ks-organize > button:hover { background:#214e40; color:white }
+dialog.ks-organize {
+  box-sizing:border-box; width:min(440px,92vw); padding:22px; border:1px solid #bac9bb;
+  border-radius:18px; background:#fffef9; color:#214e40; font:16px/1.45 system-ui;
+  overflow-wrap:anywhere; text-align:left;
+}
+.ks-organize::backdrop { background:#0c231ecc }
+.ks-organize h2 { margin:4px 0 }
+.ks-organize > button { float:right }
+.ks-organize select { width:100%; margin-bottom:12px; font:inherit; padding:6px }
+.ks-organize select[hidden] { display:none }
+.ks-organize .ks-row { display:flex; flex-wrap:wrap; gap:8px; margin-top:16px }

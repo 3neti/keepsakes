@@ -25,7 +25,13 @@ async function check(browser, width) {
     '/"><img src="' + i + 'thumb.jpg"><span>Date</span><small>Title</small></a>').join('');
   const album = fixture.split('<article>')[0] + '<article class="md-typeset"><div class="album">' + photos + '</div></article>';
   page.on('pageerror', e => errors.push(e.message));
+  const calls = [];
   await page.route('**/*', route => {
+    if (route.request().url() === base + '/personal') {
+      const data = route.request().postDataJSON();
+      calls.push(data);
+      return route.fulfill({json:{favorite:false,note:'',tags:[],version:'',...data}});
+    }
     const url = new URL(route.request().url());
     if (url.origin !== base) {
       errors.push('Unexpected external request');
@@ -45,7 +51,14 @@ async function check(browser, width) {
     if (url.pathname === '/timeline') return route.fulfill({contentType:'text/html',body:`
       <link rel="stylesheet" href="/static/photoswipe/photoswipe.css">
       <script type="module" src="/static/media.js"></script>
+      <script defer src="/static/personal.js"></script>
       <main>
+      <article data-kind="Stamp"><button data-organize>Organize</button>
+        <div class="usage"><a href="/view/9001/pay-codes/a/#stamp">A</a></div>
+        <div class="usage"><a href="/view/9001/pay-codes/a/index.html">A</a></div>
+        <div class="usage" hidden><a href="/view/9001/pay-codes/b/">B</a></div>
+        <div class="usage"><a href="/view/9002/pay-codes/c/#stamp">C</a></div>
+      </article>
       <a href="/view/9001/item/a/" data-media="/view/9001/large.jpg"><img src="/view/9001/thumb.jpg">First</a>
       <a hidden href="/view/9001/item/b/" data-media="/view/9001/hidden.jpg"><img src="/view/9001/thumb.jpg">Hidden</a>
       <a href="/view/9002/item/c/" data-media="/view/9002/missing.png"><img src="/view/9002/thumb.jpg">Last</a>
@@ -115,7 +128,7 @@ async function check(browser, width) {
   await page.locator('.photos img').first().click();
   assert.ok(page.url().endsWith('/item/000000000000/'));
   await page.goto(base+'/timeline');
-  const first = page.locator('main a').first();
+  const first = page.locator('main a[data-media]').first();
   await first.press('Space');
   await action.waitFor();
   assert.ok((await action.getAttribute('href')).endsWith('/item/a/'));
@@ -123,9 +136,25 @@ async function check(browser, width) {
   await page.waitForFunction(() => document.querySelector('.pswp__archive span').textContent.includes('Thumbnail only'));
   assert.ok((await action.getAttribute('href')).endsWith('/item/c/'));
   assert.ok(!full.some(path => path.endsWith('hidden.jpg')));
+  assert.equal(calls.length,0);
+  await page.locator('.pswp__archive button').click();
+  await page.locator('.ks-organize [aria-pressed=false]').click();
+  await page.locator('.ks-organize [aria-pressed=true]').waitFor();
+  assert.deepEqual(calls.map(c => [c.action,c.port,c.path]),
+    [['read',9002,'item/c/'],['save',9002,'item/c/']]);
+  await page.keyboard.press('Escape');
+  await action.waitFor();
+  assert.ok((await action.getAttribute('href')).endsWith('/item/c/'));
   await page.keyboard.press('Escape');
   await page.locator('.pswp').waitFor({state:'detached'});
   assert.equal(await first.evaluate(link => link === document.activeElement),true);
+  await page.locator('[data-organize]').click();
+  assert.equal(await page.locator('.ks-organize option').count(),3);
+  assert.equal(calls.length,2);
+  await page.locator('.ks-organize select').selectOption('1');
+  await page.locator('.ks-organize [aria-pressed]').waitFor();
+  assert.deepEqual(calls.at(-1),{action:'read',port:9002,path:'pay-codes/c/'});
+  await page.keyboard.press('Escape');
   await first.press('Enter');
   assert.ok(page.url().endsWith('/item/a/'));
   assert.deepEqual(errors,[]);

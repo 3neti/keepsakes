@@ -3,7 +3,7 @@
   const [search, source, design] = root.querySelectorAll('.lookup input,.lookup select');
   const tabs = root.querySelectorAll('nav button');
   const cards = [...root.querySelectorAll('article')].map(node => ({
-    node, text: [...node.querySelectorAll('.rider-body > :not(details)')].map(el => el.textContent).join(' ').toLowerCase(),
+    node, text: [...node.querySelectorAll('.rider-body > :not(details):not([data-organize])')].map(el => el.textContent).join(' ').toLowerCase(),
     uses: [...node.querySelectorAll('.usage')].map(el => ({el, text:el.textContent.toLowerCase()}))
   }));
   let kind = '';
