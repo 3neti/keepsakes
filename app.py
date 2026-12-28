@@ -397,8 +397,8 @@ async def unified_redeemers(request: Request):
         ledger = redeemers.ledger(data)
         if any("evidence" not in row for row in ledger["rows"]):
             return PlainTextResponse("Rebuild the unified index with redeemers.py to include evidence.", status_code=503)
-        return templates.get_template("redemptions.html").render(**ledger)
-    return templates.get_template("redeemers.html").render(**data)
+        return templates.get_template("redemptions.html").render(review_thumbnail=redeemers.review_thumbnail, **ledger)
+    return templates.get_template("redeemers.html").render(review_thumbnail=redeemers.review_thumbnail, **data)
 
 
 @app.get("/people", response_class=HTMLResponse)

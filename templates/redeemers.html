@@ -17,7 +17,7 @@
 <ol>
 {% for row in rows %}
   <li data-time="{{ row.date }}" data-day="{{ row.date[:10] }}" data-minor="{{ row.amount if row.amount is not none else '' }}"><span>{{ row.date }}<small>{{ row.basis }} · Manila</small></span>
-    <span><a href="{{ row.url }}">{{ row.label }}<small>{{ row.claim }} ↗</small></a><button type="button" class="ks-organize-btn" data-organize="{{ row.url }}" data-day="{{ row.date[:10] }}" aria-label="Organize {{ row.label }} {{ row.claim }}">Organize</button></span>
+    <span><a href="{{ row.url }}">{{ row.label }}<small>{{ row.claim }} ↗</small></a><button type="button" class="ks-organize-btn" data-thumb="{{ review_thumbnail(row) }}" data-organize="{{ row.url }}" data-day="{{ row.date[:10] }}" aria-label="Organize {{ row.label }} {{ row.claim }}">Organize</button></span>
     <span data-badge>{{ row.status|replace('_',' ')|capitalize }}</span>
     <strong>{{ '₱{:,.2f}'.format(row.amount / 100) if row.amount is not none else '—' }}</strong></li>
 {% endfor %}

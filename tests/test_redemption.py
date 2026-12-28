@@ -257,6 +257,10 @@ class UnifiedTests(unittest.TestCase):
             with_images = [row for row in ledger["rows"] if row["evidence"]]
             self.assertEqual(len(with_images), 1)
             self.assertEqual(with_images[0]["url"], "/view/2/commercial/redemptions/claim-3/")
+            self.assertEqual(redeemers.review_thumbnail(with_images[0]),
+                             "/view/2/commercial/assets/pay-code-1/claim-3/selfie-preview.png")
+            self.assertEqual(redeemers.review_thumbnail(dict(with_images[0], evidence=[])), "")
+            self.assertEqual(redeemers.review_thumbnail(dict(with_images[0], voucher="../bad")), "")
             self.assertIsNone(with_images[0]["amount"])
             self.assertEqual(data["linked"]["total"], "₱3.75")
             self.assertEqual(data["linked"]["start"], "2026-08-02")

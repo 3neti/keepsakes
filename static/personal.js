@@ -184,6 +184,8 @@
       const pages = sources(node,node.dataset.organize);
       const description = node.getAttribute('aria-label')?.replace(/^Organize /,'');
       if (description && pages.length === 1) pages[0].title = description.slice(0,300);
+      const thumb = node.dataset.thumb || node.closest('article[data-kind]')?.querySelector('.zoom img')?.getAttribute('src');
+      for (const page of pages) page.thumb = thumb;
       return pages;
     }
 
@@ -194,6 +196,7 @@
           const page = record(item.url);
           if (!page) continue;
           page.title = [item.title,item.date.slice(0,10)].filter(Boolean).join(' · ').slice(0,300) || page.title;
+          page.thumb = item.thumb;
           yield page;
         }
         return;
@@ -294,14 +297,63 @@
     document.addEventListener('ks-badges', () => { if (active) sync(); });
     bar.hidden = true;
 
-    review.onclick = async () => {
-      const pages = [...selected.values()].map(({port,path,title}) => ({port,path,title}));
-      const {box,body,status} = window.KeepsakeUI.promptBox('Organize ' + pages.length +
-        (pages.length === 1 ? ' record' : ' records'));
+    function preview(row, thumb) {
+      const frame = add(row,'span','No preview',{className:'ks-preview'});
+      if (!/^\/view\/\d+\/[\w./-]+\.(?:png|jpe?g|webp)$/i.test(thumb) || thumb.includes('..')) return;
+      const image = document.createElement('img');
+      image.alt = '';
+      image.loading = 'lazy';
+      image.onerror = () => { frame.textContent = 'No preview'; };
+      frame.replaceChildren(image);
+      image.src = thumb;
+    }
+
+    review.onclick = () => {
+      const {box,body,status} = window.KeepsakeUI.promptBox('Review selection');
       body.className = 'ks-batch';
-      add(body,'p','Includes selections hidden by filters. Existing notes, tags and favorites are preserved.');
+      box.classList.add('ks-review');
+      const count = add(body,'strong','',{role:'status'});
       const list = add(body,'ol');
-      for (const page of pages) add(list,'li',page.title + ' · Archive ' + page.port);
+      const rows = new Map();
+      function updateReview() {
+        const matches = new Set(Array.from(matchingPages(),statusKey));
+        let hidden = 0;
+        for (const [key,flag] of rows) {
+          flag.hidden = matches.has(key);
+          if (!flag.hidden) hidden++;
+        }
+        count.textContent = selected.size + ' selected · ' + hidden + ' hidden by filters';
+      }
+      for (const [key,page] of selected) {
+        const row = add(list,'li');
+        preview(row,page.thumb);
+        const info = add(row,'div');
+        add(info,'strong',page.title);
+        const collection = document.querySelector('#ks-collections a[href="/view/' + page.port + '/"]');
+        add(info,'small',collection?.textContent || 'Archive ' + page.port);
+        rows.set(key,add(info,'span','Hidden by filters',{className:'ks-filtered'}));
+        const remove = add(row,'button','Remove',{type:'button'});
+        remove.setAttribute('aria-label','Remove ' + page.title + ' from selection');
+        remove.onclick = () => {
+          const next = row.nextElementSibling || row.previousElementSibling;
+          selected.delete(key);
+          rows.delete(key);
+          row.remove();
+          sync();
+          if (!selected.size) {
+            box.close();
+            cancel.focus();
+            return;
+          }
+          updateReview();
+          next.querySelector('button').focus();
+        };
+      }
+      updateReview();
+      document.addEventListener('ks-badges',updateReview);
+      box.addEventListener('close',()=>document.removeEventListener('ks-badges',updateReview));
+      add(body,'small','Actions include hidden records. Remove only changes this selection.');
+      const payload = () => [...selected.values()].map(({port,path,title}) => ({port,path,title}));
       const action = add(body,'select');
       action.setAttribute('aria-label','Bulk action');
       action.add(new Option('Add to favorites','favorite-many'));
@@ -325,7 +377,7 @@
         if (!album.hidden && !albums) {
           apply.disabled = action.disabled = true;
           try {
-            albums = await window.KeepsakeAlbums.api('list',pages[0]);
+            albums = await window.KeepsakeAlbums.api('list',payload()[0]);
             for (const item of albums) album.add(new Option(item.name,item.id));
           } catch (error) { status.textContent = error.message; }
           finally { apply.disabled = action.disabled = false; }
@@ -342,6 +394,8 @@
           return;
         }
         const close = box.querySelector(':scope > button');
+        const pages = payload();
+        list.inert = true;
         close.disabled = apply.disabled = true;
         box.oncancel = event => event.preventDefault();
         status.textContent = 'Saving…';
@@ -362,6 +416,7 @@
         } catch (error) {
           status.textContent = error.message;
           box.oncancel = null;
+          list.inert = false;
           close.disabled = apply.disabled = false;
         }
       };

@@ -38,6 +38,18 @@ def summary(rows):
                 start=dates[0] if dates else "", end=dates[-1] if dates else "")
 
 
+def review_thumbnail(row):
+    """Use only previews from this attempt's indexed evidence."""
+    kind = next((k for k in ("selfie", "signature", "location") if k in row.get("evidence", [])), None)
+    if not kind:
+        return ""
+    base, _, claim = row["url"].rpartition("redemptions/")
+    if not re.fullmatch(r"/view/\d+/(?:primary/|commercial/)?", base) or claim != row["claim"] + "/":
+        return ""
+    image = f"assets/{row['voucher']}/{claim}{kind}-preview.png"
+    return base + image if timeline.THUMB.fullmatch(image) else ""
+
+
 def ledger(data):
     rows = [dict(row, mask=p["mask"], person=str(i))
             for i, p in enumerate(data["profiles"], 1) for row in p["rows"]]
