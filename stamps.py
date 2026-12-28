@@ -1,5 +1,7 @@
 """Join verified stamp supplements to frozen Pay Codes without changing either archive."""
 from collections import defaultdict
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import hashlib
 import json
 import os
@@ -58,7 +60,7 @@ def render(folder, refs, artifacts):
     from PIL import Image
     previews = folder/"previews"
     previews.mkdir(mode=0o700, exist_ok=True)
-    pixels, media, links = {}, {}, {}
+    pixels, media, links, originals_by_code = {}, {}, {}, {}
     for fingerprint, digest, path in artifacts:
         require(digest in refs and any(fp == fingerprint for fp, _ in refs[digest]),
                 "Stamp does not match the frozen Pay Code")
@@ -77,8 +79,9 @@ def render(folder, refs, artifacts):
                                         preview=hashlib.sha256(preview.read_bytes()).hexdigest())
         for _, target in refs[digest]:
             links[target] = canonical
+            originals_by_code[target] = digest
     require(len(links) == sum(map(len, refs.values())) and links, "Incomplete stamp coverage")
-    return dict(links=links, media=media)
+    return dict(links=links, media=media, originals_by_code=originals_by_code)
 
 
 def load(root, card):
@@ -91,6 +94,43 @@ def load(root, card):
     except (KeyError, ValueError, OSError, TypeError):
         pass
     return None
+
+
+def publish_museum(root, card, folders):
+    supplement = load(root, card)
+    require(supplement, "Missing stamp supplement")
+    records = {}
+    for source, snapshot in folders.items():
+        for row in read(snapshot/"rider-content.json")["records"]:
+            code = f"{source}/pay-codes/{row['voucher']}/"
+            digest = supplement["links"].get(code)
+            if not digest:
+                continue
+            require(code not in records and digest in supplement["media"], "Invalid stamp mapping")
+            expected = supplement.get("originals_by_code", supplement["links"])[code]
+            require(row["stamp"]["sha256"] == expected, "Mismatched stamp metadata")
+            rendered = datetime.fromisoformat(row["stamp"]["rendered_at"])
+            require(rendered.tzinfo is not None, "Missing render timezone")
+            records[code] = dict(design=row["design_id"] or "Unspecified", version=row["design_version"],
+                                 rendered=rendered.astimezone(ZoneInfo("Asia/Manila")).isoformat(),
+                                 stampImage=digest)
+    require(records and records.keys() == supplement["links"].keys(), "Incomplete museum coverage")
+    timeline.write_index(stamp_index(root, card).with_suffix(".museum.json"),
+                         dict(identity=card["identity"], timeline=card["timeline"], records=records))
+
+
+def museum(root, card):
+    supplement = load(root, card)
+    if supplement:
+        try:
+            data = read(stamp_index(root, card).with_suffix(".museum.json"))
+            records = data["records"]
+            if (data["identity"] == card["identity"] and data["timeline"] == card["timeline"]
+                    and {code: r["stampImage"] for code, r in records.items()} == supplement["links"]):
+                return records
+        except (KeyError, ValueError, OSError, TypeError, AttributeError):
+            pass
+    return {}
 
 
 def image_bytes(root, card, path):
@@ -138,4 +178,5 @@ if __name__ == "__main__":
     data = dict(identity=card["index"], timeline=card["timeline"], folder=folder.name, **result)
     timeline.write_index(folder/"index.json", data)
     timeline.write_index(stamp_index(root, card), data)
+    publish_museum(root, card | dict(identity=card["index"]), dict(primary=args.primary, commercial=args.commercial))
     print(len(result["links"]), "Pay Code links,", len(refs), "distinct PNGs,", len(result["media"]), "distinct renderings")

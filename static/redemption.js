@@ -18,6 +18,7 @@
     Rider: {messages: 'Messages', destinations: 'Destinations', splashes: 'Splashes', stamps: 'Stamps'},
     Archive: {integrity: 'Integrity & omissions'}
   };
+  if (config.hasMuseum) groups.Rider['stamp-museum'] = 'Stamp Museum';
   function add(parent, tag, text = '', cls = '') {
     const node = document.createElement(tag);
     node.className = cls;
@@ -31,6 +32,7 @@
     return a;
   }
   function destination(parent, slug, label, cls = '') {
+    if (slug === 'stamp-museum') return link(parent, label, root + slug + '/', cls);
     if (!paired || source || config.directories?.includes(slug)) return link(parent, label, base + slug + '/', cls);
     const button = add(parent, 'button', label, cls);
     button.type = 'button';
@@ -97,6 +99,89 @@
     img.loading = 'lazy';
     img.src = path + 'preview.png';
     return true;
+  }
+  if (config.museum) {
+    document.title = 'Stamp Museum · ' + title;
+    article.replaceChildren();
+    article.classList.add('rx-directory');
+    link(article, '← All stamps', root + 'stamps/');
+    add(article, 'h1', 'Stamp Museum');
+    const designs = new Map(), unique = new Map();
+    const ordered = Object.entries(riders).sort((a, b) => a[1].rendered.localeCompare(b[1].rendered));
+    for (const [code, record] of ordered) {
+      const {design, version, stampImage} = record;
+      if (unique.has(stampImage)) {
+        unique.get(stampImage).push(code);
+        continue;
+      }
+      unique.set(stampImage, [code]);
+      if (!designs.has(design)) designs.set(design, new Map());
+      const versions = designs.get(design);
+      if (!versions.has(version)) versions.set(version, []);
+      versions.get(version).push(code);
+    }
+    const date = code => riders[code].rendered.slice(0, 10);
+    const range = codes => date(codes[0]) === date(codes.at(-1)) ? date(codes[0]) :
+      date(codes[0]) + ' to ' + date(codes.at(-1));
+    const total = [...designs.values()].reduce((n, versions) => n + versions.size, 0);
+    add(article, 'p', designs.size + ' designs · ' + total + ' versions · ' + unique.size +
+      ' unique images. Rendered ' + range(ordered.map(([code]) => code)) + ' (Manila).');
+    const picker = add(article, 'select', '', 'rx-museum-picker');
+    picker.setAttribute('aria-label', 'Filter by design');
+    add(picker, 'option', 'All designs').value = '';
+    const grid = add(article, 'div', '', 'rx-museum');
+    function exhibit(parent, code) {
+      const tile = add(parent, 'div', '', 'rx-exhibit');
+      originalStamp(tile, code);
+      for (const key of unique.get(riders[code].stampImage)) {
+        link(tile, sources[key.split('/')[0]] + ' · ' + key.split('/')[2] + ' · ' + date(key), root + key);
+      }
+    }
+    const sorted = [...designs].sort(([a,x],[b,y]) => y.size - x.size || a.localeCompare(b));
+    for (const [name, versions] of sorted) {
+      add(picker, 'option', name).value = name;
+      const section = add(grid, 'section', '', 'rx-rider');
+      section.dataset.name = name;
+      add(section, 'h2', name);
+      const row = add(section, 'div', '', 'rx-versions');
+      for (const [version, codes] of versions) {
+        const panel = add(row, 'div');
+        add(panel, 'strong', (version == null ? 'Version unknown' : 'Version ' + version) + ' · ' + codes.length +
+          (codes.length === 1 ? ' image' : ' images'));
+        add(panel, 'small', range(codes));
+        exhibit(panel, codes[0]);
+        if (codes.length > 1) {
+          const more = add(panel, 'details');
+          add(more, 'summary', 'More renderings (' + (codes.length - 1) + ')');
+          const rest = add(more, 'div', '', 'rx-stamp-grid');
+          for (const code of codes.slice(1)) exhibit(rest, code);
+          more.ontoggle = () => section.classList.toggle('expanded', !!section.querySelector('details[open]'));
+        }
+      }
+    }
+    picker.onchange = () => {
+      for (const section of grid.children) section.hidden = !!picker.value && section.dataset.name !== picker.value;
+    };
+    return;
+  }
+  if (parts[0] === 'destinations') {
+    const note = add(article, 'p', 'Open Graph titles, descriptions and images were not archived. Destinations are shown offline.');
+    article.querySelector('h1')?.after(note);
+    const seen = new Set();
+    for (const h of article.querySelectorAll('h2')) {
+      const code = localCode(h.querySelector('a'));
+      const record = riders[code];
+      if (!record?.domain || seen.has(record.stampImage) || !record.stampImage) continue;
+      const slot = document.createElement('div');
+      add(slot, 'small', 'Associated stamp · ' + record.domain);
+      if (originalStamp(slot, code)) {
+        seen.add(record.stampImage);
+        h.after(slot);
+      }
+    }
+  }
+  if (parts[0] === 'stamps' && config.hasMuseum) {
+    article.querySelector('h1')?.after(link(article, 'Compare versions in the Stamp Museum →', root + 'stamp-museum/'));
   }
   function riderCells(row, code, stampIndex) {
     const data = riders[code] || {};

@@ -19,6 +19,30 @@ class StampTests(unittest.TestCase):
         self.index = stamps.stamp_index(self.root, self.card)
         self.index.parent.mkdir()
 
+    def test_museum_preserves_versions_checks_hashes_and_uses_manila_dates(self):
+        links, rows = {}, []
+        for version in (3, 4):
+            digest = str(version)*64
+            code = f"pay-code-{version:06}"
+            links[f"primary/pay-codes/{code}/"] = digest
+            rows.append(dict(voucher=code, design_id="example", design_version=version,
+                             stamp=dict(sha256=digest, rendered_at="2026-10-01T20:00:00+00:00")))
+        data = dict(identity="collection", timeline=self.card["timeline"], links=links, media=list(links.values()))
+        self.index.write_text(json.dumps(data))
+        source = self.folder/"rider-content.json"
+        source.write_text(json.dumps(dict(records=rows)))
+        stamps.publish_museum(self.root, self.card, dict(primary=self.folder))
+        records = stamps.museum(self.root, self.card)
+        self.assertEqual({r["version"] for r in records.values()}, {3, 4})
+        self.assertTrue(all(r["rendered"].startswith("2026-10-02") for r in records.values()))
+        rows[0]["stamp"]["sha256"] = "0"*64
+        source.write_text(json.dumps(dict(records=rows)))
+        with self.assertRaises(ValueError):
+            stamps.publish_museum(self.root, self.card, dict(primary=self.folder))
+        links.clear()
+        self.index.write_text(json.dumps(data))
+        self.assertEqual(stamps.museum(self.root, self.card), {})
+
     def test_only_verified_bytes_of_the_current_herd_collection_are_returned(self):
         media = b"private image"
         digest = hashlib.sha256(media).hexdigest()

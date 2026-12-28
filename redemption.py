@@ -88,6 +88,8 @@ def directories(root, card):
 
 def combined_page(root, card, path):
     slug = path.removesuffix("index.html").removesuffix("/")
+    if path in ("stamp-museum/", "stamp-museum/index.html") and stamps.museum(root, card):
+        slug, path = "stamps", "stamps/"
     if slug not in SECTIONS or path not in (slug + "/", slug + "/index.html"):
         return None
     digest = directories(root, card).get(slug)
@@ -163,7 +165,7 @@ def publish_riders(root, card, summaries):
 
 
 def page_riders(root, card, path, content):
-    if not re.fullmatch(r"(?:(?:primary|commercial)/)?(?:redeemers|issuers|pay-codes|redemptions|stamps)/.*", path):
+    if not re.fullmatch(r"(?:(?:primary|commercial)/)?(?:redeemers|issuers|pay-codes|redemptions|stamps|destinations)/.*", path):
         return {}
     try:
         data = json.loads(rider_index(root, card).read_text())
@@ -197,7 +199,10 @@ def display(root, card, path, content=b""):
         overview = path in ("", "index.html", source + "/", source + "/index.html")
         options = dict(title=card["title"], directories=list(directories(root, card)), paired=card["timeline"]["kind"] == "paired",
                        summary=summaries.get(source) if overview else None)
-        options["riders"] = page_riders(root, card, path, content)
+        museum = stamps.museum(root, card)
+        options["hasMuseum"] = bool(museum)
+        options["museum"] = bool(museum) and source == "stamp-museum"
+        options["riders"] = museum if options["museum"] else page_riders(root, card, path, content)
         return dict(base, sections={}, redemption=options)
     except (OSError, ValueError, TypeError, KeyError, AttributeError):
         return base
