@@ -170,12 +170,18 @@
     img.loading = 'lazy';
     img.alt = '';
     img.src = root + 'rider-previews/' + digest + '.png';
+    return img;
   }
-  function previewCard(parent, record) {
+  function previewCard(parent, record, code) {
     const data = record.preview;
     if (!data) return add(parent, 'small', 'No saved web preview');
     const card = add(parent, 'div', '', 'rx-web');
-    previewImage(card, data.image, 'rx-cover');
+    const image = previewImage(card, data.image, 'rx-cover');
+    if (image) {
+      image.dataset.riderPreview = 'Destinations';
+      image.dataset.code = code ? root + code : location.pathname;
+      image.alt = data.title + ' · Captured ' + data.date;
+    }
     const copy = add(card, 'div');
     const origin = add(copy, 'small');
     previewImage(origin, data.icon, 'rx-icon');
@@ -193,7 +199,7 @@
       const code = localCode(h.querySelector('a'));
       const record = riders[code];
       if (!record?.domain) continue;
-      const preview = previewCard(article, record);
+      const preview = previewCard(article, record, code);
       h.after(preview);
       if (seen.has(record.stampImage) || !record.stampImage) continue;
       const slot = document.createElement('div');
@@ -218,6 +224,7 @@
       const a = link(cell, '', root + code + '#' + label.toLowerCase(), 'rx-art');
       const img = add(a, 'img');
       img.alt = label + ' · ' + ref;
+      img.dataset.riderPreview = folder;
       img.loading = 'lazy';
       img.src = assets + folder + '/' + ref + '-preview.png';
       return true;
@@ -231,7 +238,11 @@
     if (data.domain) {
       const tile = link(destination, '', root + code + '#splash', 'rx-domain');
       if (data.preview) {
-        previewImage(tile, data.preview.image || data.preview.icon, 'rx-cover');
+        const cover = previewImage(tile, data.preview.image || data.preview.icon, 'rx-cover');
+        if (cover && data.preview.image) {
+          cover.dataset.riderPreview = 'Destinations';
+          cover.alt = data.preview.title + ' · Captured ' + data.preview.date;
+        }
         add(tile, 'strong', data.preview.title);
         add(tile, 'small', 'Captured ' + data.preview.date);
       } else add(tile, 'small', 'URL');
@@ -273,7 +284,7 @@
       for (const row of rows) row.cells[self].hidden = true;
     }
     const caption = table.createCaption();
-    caption.textContent = 'Rider settings at export · URL cards and design badges open archived details. A dash means no record.';
+    caption.textContent = 'Rider settings at export · Select images to enlarge them or titles to open archived details. A dash means no record.';
     rows.forEach((row, i) => {
       riderCells(row, codes[i] || '', stamp);
       for (const cell of row.cells) cell.dataset.label = labels[cell.cellIndex];

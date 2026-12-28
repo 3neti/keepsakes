@@ -73,11 +73,22 @@ def vouchers(document):
                    path=target.removeprefix("/"), image="", status="")
 
 
+def original_paths(thumb):
+    if not THUMB.fullmatch(thumb):
+        return set()
+    if thumb.startswith("thumbs/"):
+        return {thumb.replace("thumbs/", "previews/")}
+    stem = thumb.replace("images/thumbnails/", "images/originals/").rsplit(".", 1)[0].removesuffix("-preview")
+    return {stem + ext for ext in (".png", ".jpg", ".jpeg", ".webp")}
+
+
 def validate(row):
     if row["basis"] not in ("Undated", "Camera", "File modified", "Manual date", "Completed", "Attempted", "Redeemed"):
         raise ValueError("Unrecognized date source")
     if not ROUTE.fullmatch(row["path"]) or (row["image"] and not THUMB.fullmatch(row["image"])):
         raise ValueError("Invalid timeline destination")
+    if row.get("large") and row["large"] not in original_paths(row["image"]):
+        raise ValueError("Image does not match archived thumbnail")
     if row["date"]:
         datetime.strptime(row["date"], "%Y-%m-%dT%H:%M:%S")
     elif row["basis"] != "Undated":
@@ -115,6 +126,12 @@ def build(root, card):
                 thumb = urljoin("/" + path, img["src"]).removeprefix("/")
                 if THUMB.fullmatch(thumb):
                     item["image"] = thumb
+                    candidates = original_paths(thumb)
+                    matches = {urljoin("/" + path, a["href"]).removeprefix("/")
+                               for a in doc.select("article a[href]")}
+                    originals = matches & candidates
+                    if len(originals) == 1:
+                        item["large"] = originals.pop()
                     break
         if item["image"] and not inside(site, item["image"]).is_file():
             raise ValueError("Missing local preview")
@@ -165,6 +182,7 @@ def entries(root, cards):
                 batch.append(dict(port=card["port"], collection=card["title"], date=row["date"],
                                   basis=row["basis"], title=row["title"], status=row["status"],
                                   url=card["url"] + row["path"],
+                                  large=card["url"] + row["large"] if row.get("large") else "",
                                   thumb=card["url"] + row["image"] if row["image"] else ""))
             events.extend(batch)
         except (OSError, TypeError, KeyError, ValueError):

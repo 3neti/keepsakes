@@ -155,6 +155,7 @@
       function card(item,manual) {
         const section=add(grid,'section');
         const link=add(section,item.url?'a':'div','',item.url?{href:item.url}:{});
+        window.KeepsakeUI.mediaLink(link, item);
         if (item.thumb) add(link,'img','',{src:item.thumb,alt:'',loading:'lazy'});
         add(link,'small',(manual?'Manual link':'GPS match')+' · '+item.collection);
         add(link,'h2',item.title);

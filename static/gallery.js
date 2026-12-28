@@ -1,8 +1,8 @@
+import {openGallery} from './media.js';
 const config = document.querySelector('meta[name="ks-presentation"]');
 const display = config && JSON.parse(config.content);
 const layoutName = display?.layout || 'auto';
 const enabled = name => !display || display.widgets.includes(name);
-const PhotoSwipe = enabled('lightbox') && (await import('./photoswipe/photoswipe.esm.min.js')).default;
 
 const root = location.pathname.match(/^\/view\/\d+\//)?.[0];
 
@@ -17,10 +17,17 @@ function entry(img) {
   const link = img.closest('a');
   const tile = img.closest('a.tile');
   const figure = img.closest('figure');
-  let source, detail, label;
+  let source, detail, label, group, caption;
   if (link?.matches('.rx-stamp')) {
+    group = 'Stamps';
     source = link.href;
     detail = link.dataset.code;
+    label = 'View Pay Code';
+  } else if (img.dataset.riderPreview) {
+    source = img.src;
+    detail = img.dataset.code || link?.href;
+    group = img.dataset.riderPreview;
+    caption = img.alt + ' · Saved preview';
     label = 'View Pay Code';
   } else if (tile) {
     if (tile.classList.contains('videos')) return;
@@ -29,6 +36,7 @@ function entry(img) {
     source = root + 'previews/' + id + '.jpg';
     detail = tile.href;
     label = 'View item';
+    caption = 'Preview · ' + (img.alt || tile.innerText.trim() || 'Photograph');
   } else if (img.matches('.evidence-preview')) {
     source = img.closest('p')?.nextElementSibling?.querySelector('a[href]')?.href;
     const context = img.closest('li') || img.closest('p')?.previousElementSibling;
@@ -38,73 +46,18 @@ function entry(img) {
     source = link.href;
     detail = figure?.querySelector('a[href*="vouchers/"]')?.href;
     label = 'View voucher';
+    if (local(source)?.pathname.startsWith(root + 'previews/')) {
+      caption = 'Preview · ' + (img.alt || document.title);
+    }
   } else return;
   const url = local(source);
   if (!url || !/\.(jpe?g|png|webp|gif|avif)$/i.test(url.pathname)) return;
-  const alt = img.alt || figure?.classList[0] || 'Image';
-  return {img, link, alt, src: url.href, msrc: local(img.src)?.href,
+  const alt = caption || img.alt || figure?.classList[0] || 'Image';
+  return {img, link, alt, group, src: url.href, msrc: local(img.src)?.href,
     detail: local(detail)?.href, label, width: img.naturalWidth || 1024, height: img.naturalHeight || 768};
 }
 
-function openGallery(items, selected) {
-  const opener = selected.link || selected.img;
-  opener.focus({preventScroll: true});
-  const stamp = selected.link?.matches('.rx-stamp');
-  const seen = new Set([selected.src]);
-  const slides = items.filter(item => {
-    if (item === selected) return true;
-    if (!item.img.getClientRects().length || !!item.link?.matches('.rx-stamp') !== !!stamp) return false;
-    if (!stamp) return true;
-    if (seen.has(item.src)) return false;
-    seen.add(item.src);
-    return true;
-  });
-  const viewer = new PhotoSwipe({
-    dataSource: slides, index: slides.indexOf(selected), loop: false,
-    preload: [0, 0], bgOpacity: 0.96, showHideAnimationType: 'none',
-    padding: {top: 60, bottom: 66, left: 8, right: 8},
-    errorMsg: 'Image unavailable. Close the viewer to return to the archive.'
-  });
-
-  // Neighboring slides can use their thumbnails. Only fetch the selected full image.
-  viewer.on('contentLoadImage', event => {
-    if (!event.content.slide?.isActive) event.preventDefault();
-  });
-  viewer.on('slideActivate', ({slide}) => {
-    if (slide.content.element && !slide.content.element.hasAttribute('src')) {
-      slide.content.loadImage(false);
-    }
-  });
-  viewer.on('loadComplete', ({content, slide, isError}) => {
-    if (isError || !content.element?.naturalWidth) return;
-    // Thumbnails can be cropped or downscaled. Fit using the decoded image dimensions.
-    slide.width = content.width = content.data.width = content.element.naturalWidth;
-    slide.height = content.height = content.data.height = content.element.naturalHeight;
-    slide.resize();
-  });
-
-  viewer.on('uiRegister', () => {
-    viewer.ui.registerElement({
-      name: 'archive', order: 9, appendTo: 'root', isButton: false,
-      onInit(bar) {
-        const caption = document.createElement('span');
-        caption.setAttribute('aria-live', 'polite');
-        const action = document.createElement('a');
-        bar.append(caption, action);
-        viewer.on('change', () => {
-          const item = slides[viewer.currIndex];
-          caption.textContent = item.alt;
-          action.href = item.detail || item.src;
-          action.textContent = item.detail ? item.label : 'Open image';
-        });
-      }
-    });
-  });
-  viewer.on('destroy', () => opener.focus({preventScroll: true}));
-  viewer.init();
-}
-
-const items = PhotoSwipe ? Array.from(document.querySelectorAll('article img'), entry).filter(Boolean) : [];
+const items = enabled('lightbox') ? Array.from(document.querySelectorAll('article img'), entry).filter(Boolean) : [];
 for (const item of items) {
   const {img, link} = item;
   img.classList.add('ks-zoom');
@@ -118,7 +71,7 @@ for (const item of items) {
   }
   trigger.addEventListener('click', event => {
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) return;
-    if (tile && event.target !== img && event.detail !== 0) return;
+    if ((tile || link?.matches('.rx-domain')) && event.target !== img && event.detail !== 0) return;
     event.preventDefault();
     openGallery(items, item);
   });

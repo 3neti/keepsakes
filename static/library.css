@@ -177,6 +177,3 @@ dialog a{padding:12px 0;border-top:1px solid var(--line)}
 .riders summary { padding:10px 0 0; grid-template-columns:1fr auto }
 .riders .usage { border-top:1px solid var(--line); margin-top:10px; padding-top:10px; font-size:14px }
 .riders .usage a { display:block; text-decoration:underline; margin:4px 0 }
-.riders dialog { width:fit-content; max-width:94vw; max-height:94vh; padding:16px }
-.riders dialog img { display:block; max-height:78vh; max-width:82vw; object-fit:contain }
-.riders dialog button { display:block; margin:0 0 10px auto }

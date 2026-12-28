@@ -187,6 +187,7 @@
     if (item.page) {
       const {url,title,thumb,collection}=item.page;
       const link=add(section,url?'a':'div','',url?{href:url}:{});
+      window.KeepsakeUI.mediaLink(link, item.page);
       if (thumb && reading) bookPhoto(link,item.page);
       else if (thumb) add(link,'img','',{src:thumb,alt:'',loading:'lazy'});
       add(link,'small',collection+' · '+title+(url?(reading?'':' →'):' · Page unavailable'));

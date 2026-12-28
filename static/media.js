@@ -1,0 +1,120 @@
+export async function openGallery(items, selected) {
+  const {default: PhotoSwipe} = await import('./photoswipe/photoswipe.esm.min.js');
+  if (!selected.img.isConnected) return;
+  const opener = selected.link || selected.img;
+  opener.focus({preventScroll: true});
+  if (document.querySelector('.pswp')) return;
+  const stamp = selected.group === 'Stamps';
+  const seen = new Set([selected.src]);
+  const slides = items.filter(item => {
+    if (item === selected) return true;
+    if (!item.img.getClientRects().length || item.group !== selected.group) return false;
+    if (!stamp) return true;
+    if (seen.has(item.src)) return false;
+    seen.add(item.src);
+    return true;
+  });
+  const viewer = new PhotoSwipe({
+    dataSource: slides, index: slides.indexOf(selected), loop: false,
+    preload: [0, 0], bgOpacity: 0.96, showHideAnimationType: 'none',
+    padding: {top: 60, bottom: 92, left: 8, right: 8},
+    secondaryZoomLevel: level => Math.min(2, level.fit * 2.5),
+    errorMsg: 'Image unavailable. Close the viewer to return to the archive.'
+  });
+
+  // Neighboring slides can use their thumbnails. Only fetch the selected full image.
+  viewer.on('contentLoadImage', event => {
+    if (!event.content.slide?.isActive) event.preventDefault();
+  });
+  viewer.on('slideActivate', ({slide}) => {
+    if (slide.content.element && !slide.content.element.hasAttribute('src')) {
+      slide.content.loadImage(false);
+    }
+  });
+  viewer.on('loadComplete', ({content, slide, isError}) => {
+    if (isError || !content.element?.naturalWidth) return;
+    // Thumbnails can be cropped or downscaled. Fit using the decoded image dimensions.
+    slide.width = content.width = content.data.width = content.element.naturalWidth;
+    slide.height = content.height = content.data.height = content.element.naturalHeight;
+    slide.resize();
+  });
+
+  viewer.on('loadError', ({content, slide}) => {
+    const item = content.data;
+    if (!item.msrc || item.src === item.msrc) return;
+    item.src = item.msrc;
+    item.alt = 'Thumbnail only · ' + item.alt;
+    viewer.refreshSlideContent(slide.index);
+  });
+  viewer.on('uiRegister', () => {
+    viewer.ui.registerElement({
+      name: 'archive', order: 9, appendTo: 'root', isButton: false,
+      onInit(bar) {
+        const caption = document.createElement('span');
+        caption.setAttribute('aria-live', 'polite');
+        const action = document.createElement('a');
+        bar.append(caption, action);
+        viewer.on('change', () => {
+          const item = slides[viewer.currIndex];
+          caption.textContent = item.alt;
+          caption.title = item.alt;
+          action.href = item.detail || item.src;
+          action.textContent = item.detail ? item.label : 'Open image';
+        });
+      }
+    });
+  });
+  viewer.on('destroy', () => opener.focus({preventScroll: true}));
+  viewer.init();
+}
+
+// Only published, same-collection image routes may become slides.
+function localMedia(value) {
+  if (!value) return;
+  let url;
+  try { url = new URL(value, location.href); } catch { return; }
+  if (url.origin === location.origin && /^\/view\/\d+\//.test(url.pathname) &&
+      !url.search && !url.username && !url.password) return url;
+}
+
+function libraryEntry(link) {
+  const img = link.querySelector('img');
+  if (!img || !img.getClientRects().length) return;
+  const tile = link.closest('article[data-kind]');
+  const group = tile?.dataset.kind;
+  const thumb = localMedia(img.src);
+  const target = tile ? tile.querySelector('.usage:not([hidden]) a') : link;
+  const detail = localMedia(target?.href);
+  if (!thumb || !detail) return;
+  const photo = thumb.pathname.replace(/\/thumbs\/([a-f0-9]{12}\.jpg)$/, '/previews/$1');
+  const src = localMedia(link.dataset.full || link.dataset.media || photo);
+  if (!src || !/\.(?:jpg|jpeg|png|webp)$/i.test(src.pathname)) return;
+  const port = url => url.pathname.split('/')[2];
+  if (port(src) !== port(thumb) || (!tile && port(detail) !== port(thumb))) return;
+  const title = tile ? img.alt : link.innerText.trim().replace(/\s+/g, ' ') || img.alt;
+  const date = tile?.querySelector('.rider-body > small:last-of-type')?.textContent;
+  const preview = group === 'Destinations' || group === 'Splashes' || src.pathname.includes('/previews/') ||
+    (!group && src.pathname === thumb.pathname);
+  const alt = [preview ? 'Preview' : '', title, group === 'Destinations' ? date : ''].filter(Boolean).join(' · ');
+  return {img, link, group, alt, detail: detail.href, label: tile ? 'View Pay Code' : 'View record',
+    src: src.href, msrc: thumb.href, width: img.naturalWidth || 1024, height: img.naturalHeight || 768};
+}
+
+// The timeline, personal collections and filters change after the initial page load.
+if (!location.pathname.startsWith('/view/')) {
+  const selector = 'main a[data-media], main .exhibits button.zoom[data-full]';
+  function activate(event) {
+    const trigger = event.target.closest(selector);
+    if (!trigger || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    if (event.type === 'keydown') {
+      if (trigger.tagName !== 'A' || event.key !== ' ' || event.repeat) return;
+    } else if (event.button !== 0 || (trigger.tagName === 'A' && event.target.tagName !== 'IMG')) return;
+    const items = Array.from(document.querySelectorAll(selector), libraryEntry).filter(Boolean);
+    const selected = items.find(item => item.link === trigger);
+    if (!selected) return;
+    event.preventDefault();
+    openGallery(items, selected);
+  }
+  document.addEventListener('click', activate);
+  document.addEventListener('keydown', activate);
+}

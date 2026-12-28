@@ -49,6 +49,16 @@ timeline={kind="album", source="private-manifest.json"}
             file.write_text(json.dumps(data | change))
             self.assertIn("Location index unavailable", (await self.client.get("/map")).text)
 
+    def test_large_image_must_belong_to_the_same_thumbnail(self):
+        row = dict(path="primary/redemptions/claim-1/", basis="Completed", date="2026-01-01T00:00:00",
+                   image="primary/assets/pay-code-1/claim-1/selfie-preview.png",
+                   large="primary/assets/pay-code-1/claim-1/selfie.jpg")
+        timeline.validate(row)
+        for invalid in ("https://example.org/x.png", row["large"].replace("primary", "commercial"),
+                        row["large"].replace("selfie", "signature"), "../hidden.png"):
+            with self.assertRaises(ValueError):
+                timeline.validate(dict(row, large=invalid))
+
     def test_claim_dates_and_no_contact_export(self):
         source = dict(reference="claim-000001", attempted_at="2025-12-31T16:02:03Z",
                       status="execution_failed", mobile="private-number")

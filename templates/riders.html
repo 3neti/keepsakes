@@ -9,6 +9,9 @@
 {% if cloud %}<script defer src="/static/session.js"></script>{% endif %}
 <link rel="stylesheet" href="/static/shell.css">
 <script defer src="/static/shell.js"></script>
+<link rel="stylesheet" href="/static/photoswipe/photoswipe.css">
+<link rel="stylesheet" href="/static/media.css">
+<script type="module" src="/static/media.js"></script>
 </head>
 <body class="unified">
 {% include 'shell.html' %}
@@ -56,6 +59,5 @@
     </article>
   {% endfor %}
   </div>
-  <dialog aria-label="Artwork preview"><button>Close ×</button><img alt=""></dialog>
 </main>
 </body></html>

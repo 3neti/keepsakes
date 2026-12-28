@@ -2,7 +2,6 @@
   const root = document.querySelector('.riders');
   const [search, source, design] = root.querySelectorAll('.lookup input,.lookup select');
   const tabs = root.querySelectorAll('nav button');
-  const dialog = root.querySelector('dialog');
   const cards = [...root.querySelectorAll('article')].map(node => ({
     node, text: [...node.querySelectorAll('.rider-body > :not(details)')].map(el => el.textContent).join(' ').toLowerCase(),
     uses: [...node.querySelectorAll('.usage')].map(el => ({el, text:el.textContent.toLowerCase()}))
@@ -44,13 +43,6 @@
   for (const button of root.querySelectorAll('.evolution button')) {
     button.onclick = () => reset(button.dataset.design);
   }
-  for (const button of root.querySelectorAll('.zoom')) button.onclick = () => {
-    const image = dialog.querySelector('img');
-    image.alt = button.querySelector('img').alt;
-    image.src = button.dataset.full;
-    dialog.showModal();
-  };
-  dialog.querySelector('button').onclick = () => dialog.close();
   window.addEventListener('pageshow', filter);
   filter();
 })();

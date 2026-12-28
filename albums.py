@@ -115,7 +115,7 @@ def manage(db, root, cards, edit):
 def describe(root, cards, album, members):
     catalog = {card["identity"]: card for card in cards}
     events, _ = timeline.entries(root, cards) if members else ([], [])
-    previews = {event["url"]: event["thumb"] for event in events}
+    previews = {event["url"]: event for event in events}
     items = []
     for row in members:
         card = catalog.get(row["collection"])
@@ -124,6 +124,8 @@ def describe(root, cards, album, members):
             url = card["url"] + path
         except (HTTPException, OSError):
             url = ""
-        items.append(dict(id=row["id"], title=row["title"], url=url, thumb=previews.get(url, ""),
+        event = previews.get(url, {})
+        items.append(dict(id=row["id"], title=row["title"], url=url, thumb=event.get("thumb", ""),
+                          large=event.get("large", ""),
                           collection=card["title"] if card else "Unavailable collection"))
     return dict(id=album["id"], name=album["name"], version=album["version"], items=items)

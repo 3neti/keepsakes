@@ -91,7 +91,13 @@
     };
   }
   window.KeepsakeAlbums = {button};
-  window.KeepsakeUI = {add, promptBox};
+  function mediaLink(link, item) {
+    if (!item.url || !item.thumb) return;
+    link.dataset.media = item.large || '';
+    link.title = 'Enlarge image with Space · Open record with Enter';
+    link.setAttribute('aria-keyshortcuts', 'Space');
+  }
+  window.KeepsakeUI = {add, promptBox, mediaLink};
   if (!main) return;
 
   const tools = main.querySelector('#album-tools');
@@ -130,6 +136,7 @@
     album.items.forEach((item,index) => {
       const card = add(grid,'section');
       const link = add(card,item.url ? 'a' : 'div','',item.url ? {href:item.url} : {});
+      window.KeepsakeUI.mediaLink(link, item);
       if (item.thumb) add(link,'img','',{src:item.thumb,loading:'lazy',alt:''});
       add(link,'small',item.collection);
       add(link,'h2',item.title);

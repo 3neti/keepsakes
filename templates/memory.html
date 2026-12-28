@@ -1,5 +1,5 @@
   {% macro memory(item) %}
-  <a class="day-item" href="{{ item.url }}">
+  <a class="day-item" {% if item.thumb %}data-media="{{ item.large }}" title="Enlarge image with Space · Open record with Enter" aria-keyshortcuts="Space"{% endif %} href="{{ item.url }}">
     {% if item.thumb %}<img loading="lazy" alt="" src="{{ item.thumb }}">{% endif %}
     <span><small>{{ item.date[:4] }} · {{ item.basis }}</small>
     <strong>{{ item.title }}</strong>{{ item.collection }}{% if item.status %} <span data-badge>{{ item.status|replace('_',' ') }}</span>{% endif %}</span>

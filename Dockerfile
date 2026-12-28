@@ -10,7 +10,7 @@ COPY riders.py redeemers.py stamps.py periods.py redemption.py stories.py places
 COPY static/photoswipe/ static/photoswipe/
 COPY static/justified-layout/ static/justified-layout/
 COPY static/periods.js static/redemption.js static/redemption.css static/album.js static/journal.js static/
-COPY static/gallery.js static/gallery.css static/
+COPY static/media.js static/media.css static/gallery.js static/gallery.css static/
 COPY static/widgets.css static/widgets.js static/shell.js static/shell.css static/riders.js static/redemptions.js static/redeemers.js static/people.js static/albums.js static/albums.css static/timeline.js static/library.css static/library.js static/covers.svg static/session.js static/personal.css static/personal.js static/
 COPY static/dashboard.css static/lake.svg static/story-print.css static/stories.js static/places.js static/geography.json static/map.js static/map.css static/
 COPY templates/shell.html templates/riders.html templates/redemptions.html templates/redeemers.html templates/stories.html templates/places.html templates/map.html templates/calendar.html templates/memory.html templates/people.html templates/albums.html templates/timeline.html templates/library.html templates/saved.html templates/

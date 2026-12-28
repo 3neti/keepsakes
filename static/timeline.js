@@ -34,6 +34,9 @@ import {statusBadge} from './widgets.js';
     window.KeepsakePlaces?.button(actions, page);
     window.KeepsakeStories?.button(actions, {...page,day:item.date.slice(0,10)});
     if (item.thumb) {
+      link.dataset.media = item.large || '';
+      link.title = 'Enlarge image with Space · Open record with Enter';
+      link.setAttribute('aria-keyshortcuts', 'Space');
       const img = add(link, 'img');
       img.loading = 'lazy';
       img.alt = '';

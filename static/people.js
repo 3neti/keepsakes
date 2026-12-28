@@ -158,6 +158,7 @@
     const portrait = person.links.find(item=>item.id===bio.portrait);
     if (portrait?.thumb) {
       const source = add(panel,'a','',{href:portrait.url});
+      window.KeepsakeUI.mediaLink(source, portrait);
       add(source,'img','',{src:portrait.thumb,alt:'Open '+portrait.title});
     }
     const text = add(panel,'div');
@@ -187,6 +188,7 @@
     function entry(item) {
       const card = add(grid,'section');
       const link = add(card,item.url?'a':'div','',item.url?{href:item.url}:{});
+      window.KeepsakeUI.mediaLink(link, item);
       if (item.thumb) add(link,'img','',{src:item.thumb,alt:'',loading:'lazy'});
       add(link,'small',item.collection + ' · ' + item.role);
       add(link,'h3',item.title);

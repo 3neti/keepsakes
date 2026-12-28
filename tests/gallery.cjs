@@ -36,11 +36,20 @@ async function check(browser, width) {
         contentType:url.pathname.endsWith('.css')?'text/css':'text/javascript'});
     }
     if (route.request().resourceType() === 'image') {
+      if (url.pathname.endsWith('/missing.png')) return route.fulfill({status:404});
       const thumb = url.pathname.endsWith('thumb.jpg');
       if (!thumb) full.push(url.pathname);
       const size = thumb ? (url.pathname.endsWith('1thumb.jpg') ? 'width="50" height="100"' : 'width="80" height="50"') : 'width="1200" height="1800"';
       return route.fulfill({contentType:'image/svg+xml',body:`<svg xmlns="http://www.w3.org/2000/svg" ${size}><rect width="100%" height="100%" fill="blue"/></svg>`});
     }
+    if (url.pathname === '/timeline') return route.fulfill({contentType:'text/html',body:`
+      <link rel="stylesheet" href="/static/photoswipe/photoswipe.css">
+      <script type="module" src="/static/media.js"></script>
+      <main>
+      <a href="/view/9001/item/a/" data-media="/view/9001/large.jpg"><img src="/view/9001/thumb.jpg">First</a>
+      <a hidden href="/view/9001/item/b/" data-media="/view/9001/hidden.jpg"><img src="/view/9001/thumb.jpg">Hidden</a>
+      <a href="/view/9002/item/c/" data-media="/view/9002/missing.png"><img src="/view/9002/thumb.jpg">Last</a>
+      </main>`});
     if (url.searchParams.has('compact')) {
       const display = {layout:'album',density:'compact',widgets:[],sections:{Photographs:'album'}};
       const config = `<meta name="ks-presentation" content='${JSON.stringify(display)}'>
@@ -105,6 +114,20 @@ async function check(browser, width) {
   assert.equal(await section.isVisible(),false);
   await page.locator('.photos img').first().click();
   assert.ok(page.url().endsWith('/item/000000000000/'));
+  await page.goto(base+'/timeline');
+  const first = page.locator('main a').first();
+  await first.press('Space');
+  await action.waitFor();
+  assert.ok((await action.getAttribute('href')).endsWith('/item/a/'));
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => document.querySelector('.pswp__archive span').textContent.includes('Thumbnail only'));
+  assert.ok((await action.getAttribute('href')).endsWith('/item/c/'));
+  assert.ok(!full.some(path => path.endsWith('hidden.jpg')));
+  await page.keyboard.press('Escape');
+  await page.locator('.pswp').waitFor({state:'detached'});
+  assert.equal(await first.evaluate(link => link === document.activeElement),true);
+  await first.press('Enter');
+  assert.ok(page.url().endsWith('/item/a/'));
   assert.deepEqual(errors,[]);
   await page.close();
   console.log('Gallery checks passed',width);

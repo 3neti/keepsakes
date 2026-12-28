@@ -154,7 +154,7 @@ def describe(root, cards, links):
             url = ""
         event = context.get(url, {})
         items.append(dict(id=link["id"], title=link["title"], note=link["note"], role=link["role"],
-                          url=url, thumb=event.get("thumb", ""), date=event.get("date", ""),
+                          url=url, thumb=event.get("thumb", ""), large=event.get("large", ""), date=event.get("date", ""),
                           basis=event.get("basis", ""), collection=card["title"] if card else "Unavailable collection"))
     return items
 

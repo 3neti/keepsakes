@@ -93,7 +93,7 @@ for (const [id, step] of [['prev', -15], ['next', 15]]) {
   };
 }
 document.addEventListener('keydown', event => {
-  if (document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open], .pswp')) return;
   if (event.key === 'Escape' && !results.hidden) clearSearch();
   if (event.key === '/' && document.activeElement !== search) {
     event.preventDefault();
