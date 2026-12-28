@@ -263,3 +263,34 @@ class UnifiedTests(unittest.TestCase):
             self.assertNotIn("09171234567", json.dumps(data))
             with self.assertRaises(ValueError):
                 redeemers.build(*cards, [folders[0], folders[0], folders[2]])
+
+
+class RiderGalleryTests(unittest.TestCase):
+    def test_shared_content_keeps_source_claims_and_versions_separate(self):
+        import riders
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root/"timelines").mkdir()
+            cards, claims = [], []
+            for port, prefix in [(1, ""), (2, "primary/")]:
+                card = dict(port=port, identity=str(port), timeline={}, url=f"/view/{port}/",
+                            search=f"{port}/search/search_index.json")
+                cards.append(card)
+                code = prefix+"pay-codes/pay-code-1/"
+                record = dict(message="<example>", design="example", version=str(port), splashes=True)
+                index = dict(identity=str(port), timeline={}, records={code: record})
+                redemption.rider_index(root, card).write_text(json.dumps(index))
+                folder = root/str(port)/prefix/"assets/splashes"
+                folder.mkdir(parents=True)
+                (folder/"pay-code-1-preview.png").write_bytes(b"same artwork")
+                claims.append(dict(code_url=card["url"]+code, date="2026-01-01", claim="claim-1",
+                                   url=card["url"]+prefix+"redemptions/claim-1/", status="succeeded"))
+            data = dict(sources=cards, profiles=[dict(rows=claims[:1])], unlinked=claims[1:])
+            gallery = riders.gallery(root, cards, data)
+            self.assertEqual(gallery["counts"], dict(Stamps=0, Messages=1, Designs=2, Destinations=0, Splashes=1))
+            self.assertEqual(gallery["evolving"], ["example"])
+            message = next(item for item in gallery["items"] if item["kind"] == "Messages")
+            for use in message["uses"]:
+                self.assertEqual([row["code_url"] for row in use["claims"]], [use["url"]])
+            html = app.templates.get_template("riders.html").render(**gallery)
+            self.assertIn("&lt;example&gt;", html)

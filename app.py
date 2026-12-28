@@ -32,6 +32,7 @@ from library_search import LibrarySearch
 import timeline
 import redemption
 import redeemers
+import riders
 import periods
 import stamps
 
@@ -357,6 +358,7 @@ async def album_page():
     return templates.get_template("albums.html").render()
 
 
+@app.get("/riders", response_class=HTMLResponse)
 @app.get("/redemptions", response_class=HTMLResponse)
 @app.get("/redeemers", response_class=HTMLResponse)
 async def unified_redeemers(request: Request):
@@ -366,6 +368,12 @@ async def unified_redeemers(request: Request):
     data = redeemers.directory(CATALOG.parent, cards)
     if not data:
         return Response(status_code=404)
+    if request.url.path == "/riders":
+        try:
+            gallery = await asyncio.to_thread(riders.gallery, CATALOG.parent, cards, data)
+        except (ValueError, OSError, KeyError, TypeError):
+            return PlainTextResponse("Check the local Rider and redemption indexes.", status_code=503)
+        return templates.get_template("riders.html").render(**gallery)
     if request.url.path == "/redemptions":
         ledger = redeemers.ledger(data)
         if any("evidence" not in row for row in ledger["rows"]):

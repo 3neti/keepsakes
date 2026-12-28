@@ -113,3 +113,6 @@
 !/static/redeemers.js
 !/templates/redemptions.html
 !/static/redemptions.js
+!/riders.py
+!/templates/riders.html
+!/static/riders.js
