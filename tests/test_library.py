@@ -15,6 +15,7 @@ class LibraryTests(unittest.IsolatedAsyncioTestCase):
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.catalog = Path(directory.name) / "library.toml"
+        self.enterContext(patch.object(app.settings, "data", self.catalog.parent))
         self.catalog.write_text("""[[collection]]
 title = "Example <album>"
 description = "Local pictures"

@@ -578,3 +578,27 @@ titles may contain sensitive information. Removing a profile deletes its
 links and context notes while preserving the original pages, other people,
 albums and Saved annotations. The disposable tests/albums.cjs browser
 suite covers both album and profile workflows.
+
+## Encrypted viewer cache
+
+On a provisioned Mac with the library lock, use Python 3.12 or later and the
+lab dependencies. Run `.venv/bin/python build_viewer_cache.py --help` for the
+build options. Use the verified viewer support and stamp supplement packages
+and trusted SHA-256 receipts. The builder accepts encrypted local copies or
+downloads from Spaces when given the bucket, region and credentials file.
+It needs the recovery identity and all three original media identities. Keep
+these outside Git. Rebuilds require the same identities used for enrollment.
+
+Choose an unused private staging path beside `identity/library-lock/media.vault`.
+The builder validates package checksums, age decryption and both internal
+manifests, then reopens each encrypted entry. Use `viewer.cache` as the final
+filename and create the `viewer.required` marker in that folder. Keep the marker
+in place during recovery. If the cache is missing or unreadable, unlock fails.
+Restart the supervised gateway and unlock again after a change.
+
+The cache is a fixed snapshot. The active gateway reads archive pages, search
+sources, timelines, previews and stamps through the unlocked session. It needs
+only the media read credential for uncached originals. A cache rebuild does
+not restore the personal SQLite database, login pair, passphrase or credentials.
+Retain protected backups. The older standalone sites and local source files
+are separate copies and must be accounted for before any removal.

@@ -44,7 +44,8 @@ class Settings:
         if env.get("AUTH_ENABLED", "true") != "true":
             raise ValueError("Cloud authentication cannot be disabled")
         if self.builtin:
-            if env.get("APP_BIND", self.bind) != "127.0.0.1" or not self.catalog.is_file():
+            protected = os.path.lexists(self.data / "identity/library-lock/viewer.required")
+            if env.get("APP_BIND", self.bind) != "127.0.0.1" or (not protected and not self.catalog.is_file()):
                 raise ValueError("Built-in login requires a local Herd catalog")
             from builtin_auth import Login
             mfa = env.get("AUTH_MFA_ENABLED", "true")

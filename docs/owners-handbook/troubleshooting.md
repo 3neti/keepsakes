@@ -23,6 +23,7 @@ Wait for the viewers to initialize. Read the local desktop error log if the fail
 
 | Symptom | First check |
 | --- | --- |
+| Encrypted viewer unavailable | Preserve the vault and required marker. Check cache permissions and use the README rebuild steps with verified viewer and stamp packages. |
 | 401, 403 or repeated sign-in | Return to the local HTTPS homepage. Check username, correct site, clock and MFA. See [credentials](credential-locations.md). |
 | Missing images | Open the record directly. Check the local files, viewer service, network and media credentials. An unavailable preview may still have an original. |
 | No matching results | Clear date, source and personalization filters. Try estimated dates or the original archive. |

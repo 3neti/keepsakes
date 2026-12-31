@@ -9,14 +9,14 @@ Browser on the Mac
   └─ Herd at keepsakes.test
       └─ Local HTTPS gateway and owner login
           ├─ Keepsakes library and Help
-          ├─ Catalog → archive viewers → pages and media
+          ├─ Unlock → encrypted viewer cache and media
           └─ Personal database → your organization
 
 Separate Saved sync job
   └─ Database snapshot → age encryption → private Spaces
 ```
 
-The desktop supervisor starts the library and viewers. The built-in login uses Herd without the legacy Docker identity stack. Older instructions about OIDC, PostgreSQL and Docker describe a different setup. A raw loopback viewer can bypass the login on the same computer. Keep it local and protect the Mac account.
+The protected Herd gateway serves all four collections. It decrypts pages and images on demand. Uncached media needs Spaces access. The viewer cache is a snapshot, so later cloud changes require a rebuild. Avoid starting standalone viewers, which bypass the login.
 
 ## Find files in Finder
 
@@ -24,7 +24,8 @@ Press **Command–Shift–G** and paste a directory path. The tilde means your h
 
 | Inside the private root | Purpose |
 | --- | --- |
-| `library.toml` | Catalog linking collections, indexes and viewers |
+| `identity/library-lock/` | Encrypted media vault, viewer cache and its required marker |
+| `library.toml` | Source catalog used for older builds |
 | `timelines/` | Generated timeline and unified indexes |
 | `personal.sqlite3` | Saved pages, links, people, places, stories, albums and covers |
 | `identity/builtin/` | Sensitive owner database and encryption key |

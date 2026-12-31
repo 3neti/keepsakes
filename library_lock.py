@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import time
+from zipfile import BadZipFile
 from urllib.parse import parse_qs
 
 from cryptography.fernet import Fernet, InvalidToken
@@ -46,6 +47,9 @@ class LibraryLock:
         if path.is_symlink() or not path.is_file() or path.stat().st_mode & 0o077:
             raise ValueError('Missing or unsafe library vault')
         self.data = path.read_bytes()
+        self.viewer = None
+        self.cache = path.with_name('viewer.cache')
+        self.required = path.with_name('viewer.required')
         self.session = self.keys = self.timer = None
         self.attempts = deque()
         self.busy = asyncio.Lock()
@@ -53,6 +57,9 @@ class LibraryLock:
     def clear(self):
         if self.timer:
             self.timer.cancel()
+        if self.viewer:
+            self.viewer.close()
+            self.viewer = None
         self.timer = self.keys = self.session = None
 
     def active(self, session, touch=False):
@@ -100,6 +107,15 @@ class LibraryLock:
                 keys = await asyncio.to_thread(unseal, phrase, self.data)
             except (InvalidToken, ValueError):
                 return self.page('Could not unlock the library. Check the library passphrase.', 403)
+            viewer = None
+            if os.path.lexists(self.required) or os.path.lexists(self.cache):
+                from viewer_cache import Viewer
+                try:
+                    viewer = await asyncio.to_thread(Viewer, self.cache, keys)
+                except (OSError, ValueError, InvalidToken, BadZipFile, KeyError):
+                    return self.page('Encrypted viewer unavailable. Check the viewer cache.', 503)
+            self.clear()
+            self.viewer = viewer
             self.attempts.clear()
             self.session, self.keys = session, keys
             self.arm()

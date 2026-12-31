@@ -5,7 +5,7 @@
 Use the [emergency guide](../emergency/index.md) and private inventory. Work on copies. Leave the original disk, backups and cloud bucket intact. Keep scheduled uploads off during recovery so an empty trial library cannot be mistaken for the recovered one.
 
 1. Restore or clone the trusted [Keepsakes repository](https://github.com/3neti/keepsakes). Check out the version recorded with the backup. Open `README.md` for that version’s environment requirements.
-2. Restore the private root and restricted key directory separately. Match catalog locations, collection identities, media manifests, evidence, timeline indexes and secret filenames. Preserve relative page URLs.
+2. Restore the login pair, library vault, encrypted viewer cache and required marker. Keep recovery keys separately protected. If rebuilding the cache, follow the README with the verified viewer support and stamp packages. Restore Saved separately.
 3. Recreate the Python environment from the checkout. The local built-in login needs the lab dependencies. Rebuild the virtual environment on the new machine instead of copying a virtual environment from another Mac.
 
 ```sh

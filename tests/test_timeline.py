@@ -15,6 +15,7 @@ class TimelineTests(unittest.IsolatedAsyncioTestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
+        self.enterContext(patch.object(app.settings, "data", self.root))
         catalog = self.root / "library.toml"
         catalog.write_text("""[[collection]]
 title="Album"
@@ -137,6 +138,7 @@ class PairedTests(unittest.IsolatedAsyncioTestCase):
     async def test_herd_only_routes_and_map(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder).resolve()
+            self.enterContext(patch.object(app.settings, "data", root))
             catalog = root / "library.toml"
             catalog.write_text("""[[collection]]
 title="Paired"

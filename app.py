@@ -84,6 +84,15 @@ async def private(request: Request, call_next):
     return response
 
 
+def current_viewer():
+    return settings.login.viewer_scope.get() if settings.builtin else None
+
+
+def current_catalog():
+    viewer = current_viewer()
+    return viewer.catalog if viewer else CATALOG
+
+
 def viewer_online(port):
     client = HTTPConnection(HOST, port, timeout=1)
     try:
@@ -176,10 +185,10 @@ VIEW_POLICY = (
 
 def library_navigation():
     try:
-        cards = read_catalog(CATALOG, counts=False)
-        unified = settings.herd and bool(redeemers.directory(CATALOG.parent, cards))
+        cards = read_catalog(current_catalog(), counts=False)
+        unified = settings.herd and bool(redeemers.directory(current_catalog().parent, cards))
         museum = next((c["url"] + "stamp-museum/" for c in cards
-                       if c.get("herd_site") and stamps.museum(CATALOG.parent, c)), None)
+                       if c.get("herd_site") and stamps.museum(current_catalog().parent, c)), None)
         return dict(collections=[(c["url"], c["title"]) for c in cards],
                     unified=unified, museum=museum)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
@@ -227,7 +236,7 @@ if settings.cloud and not settings.herd:
     from cloud_view import Collection
     if not os.access(settings.data, os.W_OK):
         raise ValueError("Mount a writable data volume")
-    catalog_cards = read_catalog(CATALOG, counts=False)
+    catalog_cards = read_catalog(current_catalog(), counts=False)
     for card in catalog_cards:
         if card["port"] in collections:
             raise ValueError("Duplicate collection port")
@@ -238,12 +247,12 @@ if settings.cloud and not settings.herd:
 
 def local_online(card):
     if settings.builtin and settings.login.vault and not card.get("herd_site"):
-        return (CATALOG.parent / card["search"]).is_file()
+        return (current_catalog().parent / card["search"]).is_file()
     if not card.get("herd_site"):
         return viewer_online(card["port"])
     from cloud_view import Collection
     try:
-        Collection(settings, card)
+        Collection(settings, card, catalog=current_catalog())
         return True
     except (ValueError, OSError):
         return False
@@ -266,7 +275,7 @@ def library_counts(data):
 
 
 def on_this_day(cards, today):
-    events, unavailable = timeline.entries(CATALOG.parent, cards)
+    events, unavailable = timeline.entries(current_catalog().parent, cards)
     stamp = today.isoformat()
     memories = [event for event in events if event["date"][5:10] == stamp[5:]
                 and event["date"][:4] < stamp[:4]]
@@ -287,7 +296,7 @@ def on_this_day(cards, today):
 @app.get("/", response_class=HTMLResponse)
 async def library():
     try:
-        cards = read_catalog(CATALOG)
+        cards = read_catalog(current_catalog())
     except (ValueError, OSError, KeyError, TypeError, AttributeError):
         return PlainTextResponse("Check your local library.toml configuration.", status_code=503)
     if settings.cloud and not settings.herd:
@@ -297,7 +306,7 @@ async def library():
     for card, online in zip(cards, statuses):
         card["online"] = online
     for card in cards:
-        available = redemption.directories(CATALOG.parent, card)
+        available = redemption.directories(current_catalog().parent, card)
         if available:
             card["links"] = {redemption.SECTIONS[slug]: slug for slug in
                              ("pay-codes", "redeemers", "redemptions", "integrity") if slug in available}
@@ -310,11 +319,11 @@ async def library():
 @app.get("/map", response_class=HTMLResponse)
 def memory_map():
     try:
-        cards = [card for card in read_catalog(CATALOG, counts=False)
+        cards = [card for card in read_catalog(current_catalog(), counts=False)
                  if (card["timeline"] or {}).get("kind") in {"album", "paired"}]
     except (OSError, KeyError, ValueError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
-    groups, unavailable = timeline.locations(CATALOG.parent, cards)
+    groups, unavailable = timeline.locations(current_catalog().parent, cards)
     return templates.get_template("map.html").render(groups=groups, pin_id=pin_id, unavailable=unavailable,
                                                       count=sum(map(len, groups.values())))
 
@@ -330,10 +339,10 @@ def memory_calendar(month: int | None = None, day: int | None = None):
     if day is not None and day not in days:
         return PlainTextResponse("Invalid day", status_code=400)
     try:
-        cards = read_catalog(CATALOG, counts=False)
+        cards = read_catalog(current_catalog(), counts=False)
     except (OSError, KeyError, ValueError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
-    events, unavailable = timeline.entries(CATALOG.parent, cards)
+    events, unavailable = timeline.entries(current_catalog().parent, cards)
     counts = [0] * 13
     memories = {n: [] for n in days}
     for event in events:
@@ -363,10 +372,10 @@ def memory_calendar(month: int | None = None, day: int | None = None):
 @app.get("/timeline", response_class=HTMLResponse)
 async def chronology():
     try:
-        cards = [c for c in read_catalog(CATALOG, counts=False) if c["timeline"]]
+        cards = [c for c in read_catalog(current_catalog(), counts=False) if c["timeline"]]
     except (OSError, KeyError, ValueError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
-    events, unavailable = await asyncio.to_thread(timeline.entries, CATALOG.parent, cards)
+    events, unavailable = await asyncio.to_thread(timeline.entries, current_catalog().parent, cards)
     return templates.get_template("timeline.html").render(cards=cards, events=events, unavailable=unavailable)
 
 
@@ -408,13 +417,13 @@ async def album_page():
 async def unified_redeemers(request: Request):
     if not settings.herd:
         return Response(status_code=404)
-    cards = read_catalog(CATALOG, counts=False)
-    data = redeemers.directory(CATALOG.parent, cards)
+    cards = read_catalog(current_catalog(), counts=False)
+    data = redeemers.directory(current_catalog().parent, cards)
     if not data:
         return Response(status_code=404)
     if request.url.path == "/riders":
         try:
-            gallery = await asyncio.to_thread(riders.gallery, CATALOG.parent, cards, data)
+            gallery = await asyncio.to_thread(riders.gallery, current_catalog().parent, cards, data)
         except (ValueError, OSError, KeyError, TypeError):
             return PlainTextResponse("Check the local Rider and redemption indexes.", status_code=503)
         return templates.get_template("riders.html").render(**gallery)
@@ -429,13 +438,13 @@ async def unified_redeemers(request: Request):
 @app.get("/people", response_class=HTMLResponse)
 async def people_page():
     try:
-        cards = read_catalog(CATALOG, counts=False)
+        cards = read_catalog(current_catalog(), counts=False)
     except (OSError, ValueError, KeyError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
     sources = [(card["title"], label, card["url"] + slug + "/")
                for card in cards for label, slug in card["links"].items()
                if slug in {"people", "redeemers", "issuers"}]
-    return templates.get_template("people.html").render(sources=sources, unified=settings.herd and bool(redeemers.directory(CATALOG.parent, cards)))
+    return templates.get_template("people.html").render(sources=sources, unified=settings.herd and bool(redeemers.directory(current_catalog().parent, cards)))
 
 
 @app.get("/places", response_class=HTMLResponse)
@@ -465,8 +474,8 @@ async def annotations(request: Request):
     except ValueError:
         return PlainTextResponse("Invalid edit", status_code=400)
     try:
-        cards = read_catalog(CATALOG, counts=False)
-        return await asyncio.to_thread(handler, CATALOG.parent, cards, edit,
+        cards = read_catalog(current_catalog(), counts=False)
+        return await asyncio.to_thread(handler, current_catalog().parent, cards, edit,
                                        settings.data)
     except (OSError, sqlite3.Error, ValueError, KeyError, TypeError):
         return PlainTextResponse("Saved pages unavailable", status_code=503)
@@ -487,8 +496,10 @@ async def search(request: Request):
     except (ValueError, KeyError, TypeError):
         return PlainTextResponse("Invalid search", status_code=400)
     try:
-        cards = read_catalog(CATALOG, counts=False)
-        return await asyncio.to_thread(search_index.query, CATALOG.parent, cards, query, port, offset)
+        cards = read_catalog(current_catalog(), counts=False)
+        viewer = current_viewer()
+        index = viewer.search if viewer else search_index
+        return await asyncio.to_thread(index.query, current_catalog().parent, cards, query, port, offset)
     except (ValueError, KeyError, TypeError, OSError, sqlite3.Error):
         return PlainTextResponse("Search unavailable", status_code=503)
 
@@ -497,7 +508,7 @@ async def search(request: Request):
 async def view(port: int, path: str, request: Request):
     """Relay only configured local viewers. Never forward credentials or redirects."""
     try:
-        cards = {c["port"]: c for c in read_catalog(CATALOG, counts=False)}
+        cards = {c["port"]: c for c in read_catalog(current_catalog(), counts=False)}
     except (ValueError, OSError, KeyError, TypeError, AttributeError):
         return PlainTextResponse("Catalog unavailable", status_code=503)
     if (port not in cards
@@ -506,7 +517,7 @@ async def view(port: int, path: str, request: Request):
         return PlainTextResponse("Unknown collection or path", status_code=404)
 
     if path.startswith("rider-previews/"):
-        body = await asyncio.to_thread(redemption.preview_bytes, CATALOG.parent, cards[port], path)
+        body = await asyncio.to_thread(redemption.preview_bytes, current_catalog().parent, cards[port], path)
         if body is None:
             return Response(status_code=404)
         return Response(body if request.method == "GET" else b"", media_type="image/png",
@@ -514,12 +525,12 @@ async def view(port: int, path: str, request: Request):
                                  "Content-Security-Policy": VIEW_POLICY})
 
     def render_page(content):
-        display = redemption.display(CATALOG.parent, cards[port], path, content)
+        display = redemption.display(current_catalog().parent, cards[port], path, content)
         if display["layout"] == "journal":
-            record = timeline.record_context(CATALOG.parent, cards[port], path)
+            record = timeline.record_context(current_catalog().parent, cards[port], path)
             if record:
                 display = dict(display, record=record)
-        spans = periods.lookup(CATALOG.parent, cards[port], path)
+        spans = periods.lookup(current_catalog().parent, cards[port], path)
         return decorate(content, dict(display, periods=spans) if spans else display)
 
     locked_mode = settings.builtin and settings.login.vault is not None
@@ -527,7 +538,7 @@ async def view(port: int, path: str, request: Request):
         if locked_mode or cards[port].get("herd_site"):
             from cloud_view import Collection
             try:
-                collection = Collection(settings, cards[port], getattr(request.state, "media_keys", None))
+                collection = Collection(settings, cards[port], getattr(request.state, "media_keys", None), catalog=current_catalog())
             except (ValueError, OSError, KeyError):
                 return Response(status_code=404)
         else:
@@ -535,12 +546,12 @@ async def view(port: int, path: str, request: Request):
                 return Response(status_code=404)
             collection = collections[port]
         if path.startswith("stamp-images/"):
-            body = await asyncio.to_thread(stamps.image_bytes, CATALOG.parent, cards[port], path)
+            body = await asyncio.to_thread(stamps.image_bytes, current_catalog().parent, cards[port], path)
             if body is None:
                 return Response(status_code=404)
             return Response(body if request.method == "GET" else b"", media_type="image/png",
                             headers={"Content-Length": str(len(body)), "Content-Security-Policy": VIEW_POLICY})
-        combined = redemption.combined_page(CATALOG.parent, cards[port], path)
+        combined = redemption.combined_page(current_catalog().parent, cards[port], path)
         if combined is not None:
             body = render_page(combined)
             response = HTMLResponse(body if request.method == "GET" else b"",

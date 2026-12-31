@@ -95,7 +95,9 @@ def main():
     from app import CATALOG, PORT, read_catalog, settings
     if settings.cloud or CATALOG != (ROOT / "library.toml").resolve():
         raise SystemExit("Desktop requires the private local catalog")
-    ports = [PORT] + [c["port"] for c in read_catalog(CATALOG, counts=False)]
+    ports = [PORT]
+    if not os.path.lexists(ROOT / "identity/library-lock"):
+        ports.extend(c["port"] for c in read_catalog(CATALOG, counts=False))
     children = {}
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     builtin = (ROOT / "identity" / "use-builtin").exists()

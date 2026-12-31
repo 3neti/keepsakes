@@ -121,6 +121,34 @@ async def check():
             assert (await client.get("/")).status_code == 200
             assert (await client.get("/auth/check")).headers["X-Library-Lock"] == "enabled"
             assert (await client.post("/auth/lock")).status_code == 204
+            from viewer_cache import write_cache
+            marker = vault / 'viewer.required'
+            marker.touch()
+            cache = vault / 'viewer.cache'
+            assert (await client.post("/auth/unlock", data={"phrase":phrase})).status_code == 503
+            assert (await client.get("/")).status_code == 423
+            cache.write_bytes(b'broken')
+            cache.chmod(0o600)
+            assert (await client.post("/auth/unlock", data={"phrase":phrase})).status_code == 503
+            cache.unlink()
+            catalog = b'[[collection]]\nport=8775\ntitle="Test site"\nlabel="Example"\ndescription="Test"\nindex="demo/paths.json"\nsearch="demo/site/search/search_index.json"\nherd_site=true\n'
+            write_cache(cache, dict.fromkeys(MEDIA, "synthetic"), [
+                ("library.toml", catalog), ("demo/paths.json", b"{}"),
+                ("demo/site/index.html", b"<html><head></head><body>Secret example</body></html>"),
+                ("demo/site/search/search_index.json", b'{"docs":[{"location":"index.html","title":"Secret","text":"example"}]}'),
+                ("demo/site/test.png", b"synthetic-image")])
+            cache.chmod(0o600)
+            assert (await client.post("/auth/unlock", data={"phrase":phrase})).status_code == 303
+            assert "Test site" in (await client.get("/")).text
+            assert "Secret example" in (await client.get("/view/8775/")).text
+            assert (await client.get("/view/8775/test.png")).content == b"synthetic-image"
+            viewer = app.settings.login.vault.viewer
+            assert (await client.post("/search", json={"query":"Secret"})).json()["total"] == 1
+            assert viewer.search.db is not None
+            assert (await client.post("/auth/lock")).status_code == 204
+            assert viewer.search.db is None and viewer.box is None
+            cache.unlink()
+            marker.unlink()
             assert (await client.get("/")).status_code == 423
             assert (await client.post("/auth/unlock", data={"phrase":phrase})).status_code == 303
             assert (await client.post("/auth/logout")).status_code == 204

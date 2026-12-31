@@ -1,6 +1,7 @@
 """Serve trusted, read-only MkDocs exports without executing catalog programs."""
 import hashlib
 import json
+import mimetypes
 import re
 import subprocess
 from pathlib import Path
@@ -21,10 +22,10 @@ CACHE_LOCK = threading.Lock()
 
 
 class Collection:
-    def __init__(self, settings, card, media_keys=None):
+    def __init__(self, settings, card, media_keys=None, *, catalog=None):
         self.settings = settings
         self.vault_key = None
-        root = settings.catalog.parent
+        root = (catalog or settings.catalog).parent
         search = inside(root, card["search"])
         self.site = search.parent.parent
         if (search.parts[-2:] != ("search", "search_index.json") or self.site == root
@@ -38,8 +39,9 @@ class Collection:
         self.paths = json.loads(inside(root, card["identity"]).read_text())
         if media_keys is not None:
             self.vault_key = media_keys[card["identity"]].encode()
-            self.media_root = inside(root, card["identity"]).parent
-            self.items = json.loads(inside(self.media_root, "index.json").read_text())
+            folder = inside(root, card["identity"]).parent
+            self.items = json.loads(inside(folder, "index.json").read_text())
+            self.media_root = settings.data / folder.relative_to(root)
             return
         if not self.paths:
             return
@@ -104,9 +106,13 @@ class Collection:
             except ValueError:
                 return Response(status_code=404)
             if file.suffix != ".html":
-                return FileResponse(file)
-            data = decorate(file.read_bytes())
-            mime = "text/html"
+                if isinstance(file, Path):
+                    return FileResponse(file)
+                data = file.read_bytes()
+                mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
+            else:
+                data = decorate(file.read_bytes())
+                mime = "text/html"
         else:
             try:
                 data, mime = self.media(item)

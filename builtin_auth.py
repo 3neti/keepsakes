@@ -69,6 +69,7 @@ def enroll(folder, email, password, seed, last, codes):
 
 
 class Login:
+    viewer_scope = ContextVar("viewer_scope", default=None)
     tray_scope = ContextVar("tray_scope", default="")
 
     def __init__(self, folder, *, mfa=True, lifetime=LIFETIME):
@@ -225,11 +226,13 @@ class Login:
                 return Response(status_code=204, headers={"X-Library-Lock": "enabled"})
             request.state.media_keys = self.vault.keys
         # Separate browser selections across logins without exposing the session cookie.
+        viewer_token = self.viewer_scope.set(self.vault.viewer if self.vault else None)
         scope = self.tray_scope.set(digest("selection-tray:" + token).hex())
         try:
             return await call_next(request)
         finally:
             self.tray_scope.reset(scope)
+            self.viewer_scope.reset(viewer_token)
 
     async def login(self, request):
         pending = request.cookies.get(PENDING, "")

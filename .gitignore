@@ -152,3 +152,7 @@
 !/templates/unlock.html
 !/Setup-Library-Lock.command
 !/tests/test_library_lock.py
+
+!/viewer_cache.py
+!/build_viewer_cache.py
+!/tests/test_viewer_cache.py

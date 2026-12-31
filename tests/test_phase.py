@@ -16,6 +16,7 @@ class SearchTests(unittest.IsolatedAsyncioTestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
+        self.enterContext(patch.object(app.settings, "data", self.root))
         self.cards = []
         for port in (9101, 9102):
             folder = self.root / str(port)
