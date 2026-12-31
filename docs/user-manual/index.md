@@ -5,9 +5,10 @@
 1. Open [Keepsakes](https://keepsakes.test/) in your browser. This is the local Herd address.
 2. For the built-in login, type **owner** or the enrolled email, then the password you chose for Keepsakes.
 3. If asked, open **My Keepsakes Local** in your authenticator and enter a fresh six-digit code. The five-minute window starts after the password step. The code itself rotates faster.
-4. Look for **Your library**. On a phone or narrow window open **Menu** to see the navigation groups.
+4. If **Unlock your library** appears, enter the separate library passphrase you chose on this Mac. Your login password and Saved recovery phrase serve different purposes.
+5. Look for **Your library**. On a phone or narrow window open **Menu** to see the navigation groups.
 
-If the browser opens directly to the library, you have a valid session. Use **Sign out** before leaving a shared machine. For missing credentials see [Where credentials live](../owners-handbook/credential-locations.md).
+Use **Lock library** to hide the library while staying signed in. Protected mode locks after 15 minutes without a protected request. Use **Sign out** before leaving a shared machine. For missing credentials see [Where credentials live](../owners-handbook/credential-locations.md).
 
 ## Find a record
 

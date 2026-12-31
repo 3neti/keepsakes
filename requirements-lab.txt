@@ -3,3 +3,4 @@ Authlib==1.10.0
 beautifulsoup4==4.15.0
 PyOTP==2.12.5
 qrcode==8.2
+cryptography==51.0.1

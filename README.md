@@ -4,6 +4,27 @@ A private FastAPI homepage for trusted MkDocs viewers. In local mode it runs on 
 It searches local MkDocs indexes, checks viewer availability and
 relays read-only pages and media through one loopback address.
 
+## Optional library lock on the provisioned Mac
+
+Use the built-in Herd login with MFA enabled. Before enrollment, verify the protected
+Saved identity against the recovery kit and the working keys using the private
+`Verify-Library-Recovery.command` in the recovery folder. Keep independent recovery
+material. Run `Setup-Library-Lock.command` in Terminal. Record the new passphrase
+separately. Restart the desktop supervisor after enrollment and confirm the old
+loopback servers have stopped. Open Keepsakes through Herd.
+
+The protected gateway unlocks a single session. Opening another session with the
+passphrase replaces the previous unlock. Sign-out, **Lock library**, a service
+restart or 15 minutes without protected requests drops the in-process key reference.
+Status polling does not renew it. Existing downloads and in-flight responses
+cannot be recalled. The gateway uses the encrypted cache or scoped read access
+to Spaces. Only the three active media identities go in the vault.
+
+This is a transition step. The original local identities, other service credentials,
+local pages, personal database and indexes remain on disk. A user with filesystem
+access can still read them. Preserve all recovery material until an isolated restore
+and migration are complete. Do not remove the lock folder to reset a passphrase.
+
 ## Read or rebuild the manual
 
 Start with the [field guide](docs/index.md), [credentials guide](docs/owners-handbook/credential-locations.md)

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unlock library · My Keepsakes</title>
+<style>
+body{background:#f5f3ee;color:#163c38;font:1rem/1.5 system-ui;margin:1rem}
+main{max-width:23rem;margin:8vh auto;padding:1.6rem;background:#fffef9;border-radius:1rem;box-shadow:0 12px 50px #163c3814}
+h1{font:normal 1.85rem Georgia;margin:0}
+input,button{display:block;width:100%;box-sizing:border-box;font:inherit;padding:.7rem;border:1px solid #78968c;border-radius:.5rem;margin:.4rem 0 1rem}
+button{background:#15564d;color:white;font-weight:600;cursor:pointer}
+a{color:#15564d}strong{color:#983119}
+</style>
+<main>
+<h1>Unlock your library</h1>
+<p>You’re signed in. Enter your separate library passphrase to open your collections. The library locks after 15 minutes of inactivity.</p>
+{% if message %}<strong role="alert">{{ message }}</strong>{% endif %}
+<form method="post" action="/auth/unlock" autocomplete="off">
+<label>Library passphrase<input autofocus type="password" name="phrase" required autocomplete="off"></label>
+<button>Unlock library</button>
+</form>
+<a href="/manual/">Help &amp; User Manual</a>
+</main></html>

@@ -54,3 +54,36 @@
     if (!document.hidden) location.reload();
   });
 })();
+
+// Do not extend the library timeout just because a tab is open.
+(async () => {
+  if (location.pathname.startsWith('/manual/')) return;
+  const check = () => fetch('/auth/check', {cache:'no-store', redirect:'manual', signal:AbortSignal.timeout(8000)});
+  const conceal = () => {
+    document.documentElement.hidden = true;
+    try { sessionStorage.removeItem('ks-selection'); } catch {}
+    location.replace('/auth/unlock');
+  };
+  let initial;
+  try { initial = await check(); } catch { return; }
+  if (initial.status === 423) return conceal();
+  if (!initial.headers.has('X-Library-Lock')) return;
+  const target = document.querySelector('#ks-account, #ks-tools, header .bar');
+  if (target) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = 'Lock library';
+    target.prepend(button);
+    button.onclick = async () => {
+      try {
+        const response = await fetch('/auth/lock', {method:'POST', redirect:'manual', cache:'no-store'});
+        if ([204,401,423].includes(response.status)) return conceal();
+      } catch {}
+      button.textContent = 'Lock failed. Retry';
+    };
+  }
+  setInterval(async () => {
+    try { if ((await check()).status === 204) return; } catch {}
+    conceal();
+  }, 15000);
+})();

@@ -103,7 +103,31 @@ async def check():
             scope = home.text.split('data-tray-scope="')[1].split('"')[0]
             assert len(scope) == 64 and token not in home.text
             assert scope in (await client.get("/timeline")).text
+            from library_lock import MEDIA, seal
+            vault = folder.parent / "library-lock"
+            vault.mkdir()
+            phrase = secrets.token_urlsafe(24)
+            file = vault / "media.vault"
+            file.write_bytes(seal(phrase, dict.fromkeys(MEDIA, "synthetic")))
+            file.chmod(0o600)
+            app.settings.login = Login(folder)
+            assert (await client.get("/manual/")).status_code == 200
+            for path in ("/", "/saved", "/auth/check", "/view/8772/", "/view/8775/"):
+                assert (await client.get(path)).status_code == 423
+            assert (await client.get("/", headers={"Accept":"text/html"})).headers["location"] == "/auth/unlock"
+            assert (await client.post("/auth/unlock", data={"phrase":"wrong"})).status_code == 403
+            assert (await client.post("/auth/unlock", headers={"Origin":"null"}, data={"phrase":phrase})).status_code == 403
+            assert (await client.post("/auth/unlock", data={"phrase":phrase})).status_code == 303
+            assert (await client.get("/")).status_code == 200
+            assert (await client.get("/auth/check")).headers["X-Library-Lock"] == "enabled"
+            assert (await client.post("/auth/lock")).status_code == 204
+            assert (await client.get("/")).status_code == 423
+            assert (await client.post("/auth/unlock", data={"phrase":phrase})).status_code == 303
             assert (await client.post("/auth/logout")).status_code == 204
+            assert app.settings.login.vault.keys is None
+            file.unlink()
+            vault.rmdir()
+            app.settings.login = Login(folder)
             assert not Login(folder).active(token)
             page = await client.get("/auth/login")
             assert 'href="/manual/">Help &amp; User Manual' in page.text

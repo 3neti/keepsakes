@@ -56,6 +56,8 @@ async def private(request: Request, call_next):
     if (request.headers.get("host") != settings.origin.split("://")[1]
             or (not navigation and request.headers.get("sec-fetch-site", "none") not in {"same-origin", "none"})):
         return PlainTextResponse("Access denied", status_code=403)
+    if (not settings.builtin or settings.login.vault is None) and os.path.lexists(settings.data / "identity/library-lock"):
+        return PlainTextResponse("Use the protected Herd library", status_code=403)
     if settings.builtin:
         response = await settings.login.handle(request, call_next, settings.origin)
     elif settings.cloud and not settings.authorized(request.headers.get("authorization", "")):
@@ -63,7 +65,7 @@ async def private(request: Request, call_next):
                                  headers={"Cache-Control": "no-store"})
     else:
         response = await call_next(request)
-    login_page = settings.builtin and request.url.path == "/auth/login"
+    login_page = settings.builtin and request.url.path in {"/auth/login", "/auth/unlock"}
     if not request.url.path.startswith("/view/") and not login_page:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; object-src 'none'; frame-ancestors 'none'; "
@@ -235,6 +237,8 @@ if settings.cloud and not settings.herd:
 
 
 def local_online(card):
+    if settings.builtin and settings.login.vault and not card.get("herd_site"):
+        return (CATALOG.parent / card["search"]).is_file()
     if not card.get("herd_site"):
         return viewer_online(card["port"])
     from cloud_view import Collection
@@ -518,12 +522,13 @@ async def view(port: int, path: str, request: Request):
         spans = periods.lookup(CATALOG.parent, cards[port], path)
         return decorate(content, dict(display, periods=spans) if spans else display)
 
-    if cards[port].get("herd_site") or (settings.cloud and not settings.herd):
-        if cards[port].get("herd_site"):
+    locked_mode = settings.builtin and settings.login.vault is not None
+    if locked_mode or cards[port].get("herd_site") or (settings.cloud and not settings.herd):
+        if locked_mode or cards[port].get("herd_site"):
             from cloud_view import Collection
             try:
-                collection = Collection(settings, cards[port])
-            except (ValueError, OSError):
+                collection = Collection(settings, cards[port], getattr(request.state, "media_keys", None))
+            except (ValueError, OSError, KeyError):
                 return Response(status_code=404)
         else:
             if port not in collections:

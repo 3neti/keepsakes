@@ -147,3 +147,8 @@
 !/docs/assets/saved.png
 !/docs/assets/tray.png
 !/docs/assets/album.png
+
+!/library_lock.py
+!/templates/unlock.html
+!/Setup-Library-Lock.command
+!/tests/test_library_lock.py

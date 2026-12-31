@@ -104,7 +104,8 @@ def main():
     previous = None
     try:
         while True:
-            start_missing(children, "library", ports, ["launch.py", "--no-browser"])
+            if not os.path.lexists(ROOT / "identity/library-lock"):
+                start_missing(children, "library", ports, ["launch.py", "--no-browser"])
             try:
                 ready = builtin or identity_ready()
                 if ready:

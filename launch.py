@@ -69,6 +69,8 @@ def services(cards, root):
 
 
 def main():
+    if os.path.lexists(CATALOG.parent / "identity/library-lock"):
+        raise SystemExit("Library lock enabled. Open https://keepsakes.test/ instead.")
     if settings.cloud:
         raise SystemExit("Use app.py for cloud mode")
     os.umask(0o077)

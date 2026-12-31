@@ -21,8 +21,9 @@ CACHE_LOCK = threading.Lock()
 
 
 class Collection:
-    def __init__(self, settings, card):
+    def __init__(self, settings, card, media_keys=None):
         self.settings = settings
+        self.vault_key = None
         root = settings.catalog.parent
         search = inside(root, card["search"])
         self.site = search.parent.parent
@@ -35,6 +36,11 @@ class Collection:
             self.paths = {}
             return
         self.paths = json.loads(inside(root, card["identity"]).read_text())
+        if media_keys is not None:
+            self.vault_key = media_keys[card["identity"]].encode()
+            self.media_root = inside(root, card["identity"]).parent
+            self.items = json.loads(inside(self.media_root, "index.json").read_text())
+            return
         if not self.paths:
             return
         self.items = json.loads(inside(root, card["manifest"]).read_text())
@@ -53,6 +59,9 @@ class Collection:
         cfg = self.settings
         record = self.items[item]
         name = item + ".age"
+        if self.vault_key is not None:
+            from library_lock import decrypt_media
+            return decrypt_media(self.media_root, name, record, self.vault_key)
         cache = cfg.data / "media-cache"
         file = cache / name
         with CACHE_LOCK:

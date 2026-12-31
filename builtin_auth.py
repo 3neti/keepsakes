@@ -72,6 +72,13 @@ class Login:
     tray_scope = ContextVar("tray_scope", default="")
 
     def __init__(self, folder, *, mfa=True, lifetime=LIFETIME):
+        self.vault = None
+        vault = folder.parent / "library-lock"
+        if os.path.lexists(vault):
+            from library_lock import LibraryLock
+            if not mfa or vault.is_symlink():
+                raise ValueError("Library lock requires MFA and a private directory")
+            self.vault = LibraryLock(vault / "media.vault")
         self.mfa = mfa
         self.lifetime = lifetime
         self.file = folder / "auth.sqlite"
@@ -185,6 +192,8 @@ class Login:
         if path == "/auth/login":
             return await self.login(request)
         if path == "/auth/logout" and request.method == "POST":
+            if self.vault and self.vault.session == self.session_hash(token):
+                self.vault.clear()
             await run_in_threadpool(self.revoke, token, request.cookies.get(PENDING, ""))
             result = Response(status_code=204)
             result.delete_cookie(PENDING, secure=True, httponly=True)
@@ -197,6 +206,24 @@ class Login:
             if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
                 return RedirectResponse("/auth/login", 303)
             return Response(status_code=401)
+        if self.vault:
+            session = self.session_hash(token)
+            if path == "/auth/unlock":
+                return await self.vault.unlock(request, session)
+            if path == "/auth/lock" and request.method == "POST":
+                if self.vault.session == session:
+                    self.vault.clear()
+                return Response(status_code=204)
+            if not self.vault.active(session, touch=path not in {"/auth/check", "/static/session.js"}):
+                if request.method == "GET" and request.scope["path"].startswith("/manual/"):
+                    request.state.public_manual = True
+                    return await call_next(request)
+                if request.method == "GET" and "text/html" in request.headers.get("accept", ""):
+                    return RedirectResponse("/auth/unlock", 303)
+                return Response(status_code=423)
+            if path == "/auth/check":
+                return Response(status_code=204, headers={"X-Library-Lock": "enabled"})
+            request.state.media_keys = self.vault.keys
         # Separate browser selections across logins without exposing the session cookie.
         scope = self.tray_scope.set(digest("selection-tray:" + token).hex())
         try:

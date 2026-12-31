@@ -7,6 +7,7 @@
 | What you need | Where to look |
 | --- | --- |
 | Keepsakes password | Check the Mac’s Passwords app or the browser’s saved passwords for `keepsakes.test`, if you chose to save it. The app stores a verifier. It cannot show the original password. |
+| Library passphrase | Use the independent record you made during library lock setup. The app cannot display it. Keep the encrypted media vault and recovery keys if you forget it. |
 | Second factor | Look for **My Keepsakes Local** in the authenticator used at enrollment. After entering your password, type the current six digits. |
 | One-time recovery code | Look in the separate record made during setup. After your password choose **Use a recovery code instead**. Each works once. |
 | DigitalOcean console | Use your DigitalOcean account and its own MFA if enabled. Check saved logins for the provider domain. A Spaces access key cannot sign you into the dashboard. |
