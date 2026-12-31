@@ -17,4 +17,4 @@ Run this check before replacing your Mac or phone, and after changing a password
 
 ## How to record the result
 
-Use **located**, **verified** or **unknown** for each item. Record what was verified. Matching a checksum confirms file contents against a receipt. Only a separate [recovery rehearsal](backups.md) demonstrates that you can use the recovered library.
+Use **located**, **verified** or **unknown** for each item. Record what was verified. Matching a checksum confirms file contents against a receipt. Only a separate [recovery rehearsal](rehearsal.md) demonstrates that you can use the recovered library.

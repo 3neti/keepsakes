@@ -33,6 +33,7 @@ nav:
       - DigitalOcean Spaces: owners-handbook/digitalocean.md
       - Recovery readiness: owners-handbook/readiness.md
       - Backup and recovery: owners-handbook/backups.md
+      - Recovery rehearsal: owners-handbook/rehearsal.md
       - New Mac: owners-handbook/installation.md
       - Troubleshooting: owners-handbook/troubleshooting.md
   - Emergency guide: emergency/index.md
