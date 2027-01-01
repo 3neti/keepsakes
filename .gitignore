@@ -162,3 +162,7 @@
 !/static/imports.css
 !/static/imports.js
 !/tests/test_photo_imports.py
+
+!/photo_preview.swift
+!/photo_batches.py
+!/tests/test_photo_batches.py
