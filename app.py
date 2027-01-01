@@ -30,6 +30,7 @@ from people import PersonEdit, birthdays, people
 from settings import Settings, environment
 from library_search import LibrarySearch
 import timeline
+import photo_imports
 import redemption
 import redeemers
 import riders
@@ -525,6 +526,8 @@ async def view(port: int, path: str, request: Request):
                                  "Content-Security-Policy": VIEW_POLICY})
 
     def render_page(content):
+        content = photo_imports.enhance(content, current_catalog().parent, settings.data, cards[port],
+                                       path, request.query_params, templates)
         display = redemption.display(current_catalog().parent, cards[port], path, content)
         if display["layout"] == "journal":
             record = timeline.record_context(current_catalog().parent, cards[port], path)

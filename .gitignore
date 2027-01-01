@@ -156,3 +156,9 @@
 !/viewer_cache.py
 !/build_viewer_cache.py
 !/tests/test_viewer_cache.py
+
+!/photo_imports.py
+!/templates/imports.html
+!/static/imports.css
+!/static/imports.js
+!/tests/test_photo_imports.py

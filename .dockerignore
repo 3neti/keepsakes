@@ -80,3 +80,8 @@
 !/static/media.css
 !/static/record.js
 !/static/record.css
+
+!/photo_imports.py
+!/templates/imports.html
+!/static/imports.css
+!/static/imports.js

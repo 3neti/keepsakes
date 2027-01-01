@@ -1,0 +1,27 @@
+.ks-import-nav,.ks-imports {
+  display:flex; flex-wrap:wrap; gap:12px; align-items:center; padding:14px 16px;
+  margin:0 0 20px; background:#f0f6f4; border:1px solid #cedfd9; border-radius:14px;
+  font:500 14px/1.45 system-ui,sans-serif; color:#264940;
+}
+.md-typeset .ks-import-nav a,.md-typeset .ks-imports a {color:#15564d;font-weight:650}
+.md-typeset .ks-import-nav a:first-child,.ks-imports button {
+  background:#15564d; padding:10px 16px; color:white; border-radius:24px; font-weight:650; cursor:pointer;
+}
+.ks-imports {align-items:end}
+.ks-imports label {display:grid;gap:4px;min-width:0;flex:1 1 148px}
+.ks-imports label:first-child {flex-basis:230px}
+.ks-imports select,.ks-imports input {
+  min-width:0; width:100%; color:#183c36; background:white; border:1px solid #abc6bd;
+  border-radius:8px; height:42px; padding:6px; font:inherit;
+}
+.ks-imports input:disabled {opacity:.45}
+.ks-imports a {padding:10px}
+.ks-import-grid {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr));gap:16px}
+.md-typeset .ks-import-grid .tile {display:flex; flex-direction:column; padding:9px; gap:4px; min-width:0}
+.md-typeset .ks-import-grid .tile img {aspect-ratio:4/3;object-fit:contain;width:100%;background:#edf3f1;border-radius:9px}
+.md-typeset .ks-import-grid .tile :is(small,span) {white-space:normal;line-height:1.4;margin:0}
+.md-typeset .ks-new {display:inline-block;background:#ffe0a0;color:#613900;font:700 12px/1.5 system-ui;padding:2px 9px;border-radius:99px}
+.md-typeset a.tile:has(> .ks-new) {position:relative}
+.md-typeset .ks-album a.tile:has(> .ks-new) {position:absolute}
+.md-typeset .tile>.ks-new {position:absolute;top:10px;left:10px;z-index:1}
+.ks-imports :focus-visible,.ks-import-nav a:focus-visible {outline:3px solid #ae680f;outline-offset:3px}
