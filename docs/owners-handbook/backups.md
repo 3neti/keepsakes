@@ -28,3 +28,11 @@ The default recovery destination is a fresh `restored-…` directory inside `~/I
 **Stop before switching databases.** Preserve the existing database and SQLite sidecars together with writers stopped. A replacement can lose newer edits. Make a rollback plan and obtain approval before switching. Never point a rehearsal at the live catalog or its sync job.
 
 For the complete collection, inventory evidence archives, media objects, catalog, indexes and authentication independently. Keep decryption material separately protected. A checksum calculated today cannot prove the original export checksum or source instance.
+
+## New Photo Memories imports
+
+Open **Photo Memories → Add Photos → Refresh status**. Keep the source files until each batch shows **Recovery verified**. Pending or failed batches stay on this Mac and retry when the desktop backup agent runs. It watches for new files and checks every five minutes while your Mac is awake and you are signed in. The separate worker needs the Photo Memories identity and bucket-scoped backup credentials even while the viewer is locked.
+
+Each verified timestamp records one successful download, SHA-256 comparison and decryption check of every original, preview and thumbnail. It does not guarantee continued remote availability. Unchanged verified batches skip upload. If a retry persists, check the desktop agent, network, free space, local key and Spaces permissions. Never overwrite a conflicting object.
+
+For recovery, download the private objects under `photo-memories/increments/v1/` to a separate owner-only directory. Preserve each opaque filename including the `.kphoto` extension. Use the matching Photo Memories identity and restrict file access to the owner. Compare SHA-256 with any surviving receipts in `~/InstanceKeepsakes/photo-sync/`. Verify each file with `photo_batches.inspect_batch(path, identity, path.stem, verify=True)` before placing it in an isolated restored library's `photo-increments/` directory. Unlock the restored library and check Recently Added. The original viewer and historical archive require separate recovery.

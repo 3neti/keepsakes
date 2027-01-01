@@ -98,12 +98,14 @@ const {once} = require('node:events');
     await page.goto(gallery);
     assert.match(await page.locator('article').innerText(), /3 originals/);
     await open();
+    await page.getByText("Refresh status", {exact:true}).click();
+    await page.waitForSelector("#pm-receipts summary:has-text('Backup pending')");
     await page.click('#pm-receipts summary');
     await page.waitForFunction(() => [...document.querySelectorAll('#pm-receipts img')]
       .filter(img => img.naturalWidth > 0).length === 2);
     assert.equal(await page.locator('#pm-receipts button[title*="Signature"]').count(), 1);
     assert.equal(await page.locator('#pm-receipts button[title*="Conversation"]').count(), 1);
-    await page.locator('#pm-receipts button').first().click();
+    await page.locator('#pm-receipts details button').first().click();
     await page.waitForFunction(() => document.querySelector('.pm-large')?.naturalWidth > 0);
     await page.click('#pm-receipts summary');
     await page.setViewportSize({width:375,height:690});

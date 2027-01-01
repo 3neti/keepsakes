@@ -1,0 +1,130 @@
+"""One private, retryable Photo Memories backup pass for a separate desktop agent."""
+import argparse
+import fcntl
+import json
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+import re
+import tempfile
+
+from photo_batches import inspect_batch, private
+from saved_backup import digest
+from saved_sync import spaces
+
+PREFIX = "photo-memories/increments/v1/"
+
+
+def stamp(path):
+    stat = path.stat()
+    return [stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
+
+
+def status(root, batch):
+    """A receipt describes the last successful check of this immutable local file."""
+    try:
+        if not re.fullmatch("[0-9a-f]{32}", batch):
+            return {}
+        path = root / "photo-increments" / (batch + ".kphoto")
+        receipt = root / "photo-sync" / (batch + ".json")
+        private(receipt.parent)
+        private(receipt)
+        info = json.loads(receipt.read_text())
+        if (info["file"] == stamp(path) and info["key"] == PREFIX + path.name
+                and info["state"] in ("verified", "retry")):
+            return info
+    except (OSError, ValueError, TypeError, KeyError):
+        pass
+    return {}
+
+
+def transfer(path, identity, client, bucket, scratch):
+    inspect_batch(path, identity, path.stem, verify=True)
+    sha = digest(path)
+    size = path.stat().st_size
+    location = dict(Bucket=bucket, Key=PREFIX + path.name)
+    try:
+        with path.open("rb") as source:
+            client.put_object(**location, Body=source, ACL="private", IfNoneMatch="*",
+                              ContentType="application/octet-stream", ContentLength=size)
+    except Exception as error:
+        if getattr(error, "response", {}).get("ResponseMetadata", {}).get("HTTPStatusCode") != 412:
+            raise
+    with tempfile.TemporaryDirectory(dir=scratch) as folder:
+        copy = Path(folder) / path.name
+        stream = client.get_object(**location)["Body"]
+        try:
+            with copy.open("xb") as out:
+                os.fchmod(out.fileno(), 0o600)
+                remaining = size
+                while chunk := stream.read(min(1024 * 1024, remaining + 1)):
+                    remaining -= len(chunk)
+                    if remaining < 0:
+                        raise ValueError("Oversize encrypted backup")
+                    out.write(chunk)
+        finally:
+            stream.close()
+        if remaining or digest(copy) != sha:
+            raise ValueError("Remote ciphertext mismatch")
+        inspect_batch(copy, identity, copy.stem, verify=True)
+    return sha
+
+
+def sync(root, identity, client, bucket):
+    private(root)
+    folder = root / "photo-increments"
+    private(folder)
+    state = root / "photo-sync"
+    state.mkdir(mode=0o700, exist_ok=True)
+    private(state)
+    verified = failed = 0
+    with (state / ".lock").open("a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        for path in sorted(folder.glob("*.kphoto")):
+            if not re.fullmatch("[0-9a-f]{32}", path.stem):
+                failed += 1
+                continue
+            previous = status(root, path.stem)
+            if previous.get("state") == "verified" and previous.get("bucket") == bucket:
+                continue
+            try:
+                private(path)
+                info = dict(file=stamp(path), key=PREFIX + path.name, bucket=bucket, state="retry")
+            except OSError:
+                failed += 1
+                continue
+            try:
+                sha = transfer(path, identity, client, bucket, state)
+                if stamp(path) != info["file"]:
+                    raise ValueError("Batch changed")
+            except Exception:
+                failed += 1
+            else:
+                verified += 1
+                info.update(state="verified", sha256=sha, verified=datetime.now(timezone.utc).isoformat())
+            with tempfile.NamedTemporaryFile(dir=state, mode="w", delete=False) as out:
+                json.dump(info, out)
+                out.flush()
+                os.fsync(out.fileno())
+            os.replace(out.name, state / (path.stem + ".json"))
+    return verified, failed
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--root", type=Path, required=True)
+    parser.add_argument("--identity", type=Path, required=True)
+    parser.add_argument("--credentials", type=Path, required=True)
+    parser.add_argument("--bucket", required=True)
+    parser.add_argument("--region", required=True)
+    args = parser.parse_args()
+    try:
+        private(args.identity)
+        done, errors = sync(args.root, args.identity.read_text(),
+                            spaces(args.credentials, args.region), args.bucket)
+    except Exception as error:
+        raise SystemExit("Photo backup unavailable · " + type(error).__name__) from None
+    if done or errors:
+        print(datetime.now(timezone.utc).isoformat(), "verified", done, "retry", errors)
+    raise SystemExit(int(bool(errors)))

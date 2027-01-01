@@ -39,11 +39,20 @@
       const batches = await send('receipts');
       if (run !== generation || !dialog.open || !batches.length) return;
       const title = document.createElement('strong');
-      title.textContent = 'Local imports · backup pending';
+      title.textContent = 'DigitalOcean backups · ';
+      const check = document.createElement('button');
+      check.type = 'button';
+      check.textContent = 'Refresh status';
+      check.onclick = receipts;
+      title.append(check);
       history.append(title);
       for (const batch of batches) {
         const group = document.createElement('details'), summary = document.createElement('summary');
         summary.textContent = batch.label + ' · ' + batch.added + ' · ' + batch.items.length;
+        const state = batch.backup === 'verified' && batch.verified
+          ? 'Recovery verified · ' + new Date(batch.verified).toLocaleString()
+          : batch.backup === 'retry' ? 'Backup failed · retry pending' : 'Backup pending';
+        summary.textContent += ' · ' + state;
         group.append(summary);
         group.ontoggle = () => {
           if (!group.open || group.querySelector('div')) return;

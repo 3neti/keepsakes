@@ -176,3 +176,6 @@
 
 !/photo_projection.py
 !/tests/test_photo_projection.py
+
+!/photo_sync.py
+!/tests/test_photo_sync.py
