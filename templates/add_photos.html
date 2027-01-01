@@ -1,0 +1,37 @@
+<link rel="stylesheet" href="/static/add_photos.css">
+<script defer src="/static/add_photos.js"></script>
+<button type="button" id="pm-open" hidden><span aria-hidden="true">＋</span> Add Photos</button>
+<dialog id="pm-add" aria-labelledby="pm-title">
+  <header><div><small>PHOTO MEMORIES</small><h2 id="pm-title">Add photos</h2></div>
+    <button type="button" data-close aria-label="Close">×</button>
+  </header>
+  <div id="pm-select">
+    <div id="pm-drop">
+      <svg viewBox="0 0 48 48" width="46" height="46" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+        <rect x="6" y="10" width="34" height="30" rx="5"/><circle cx="16" cy="20" r="3"/>
+        <path d="m7 35 9-8 6 5 8-10 10 12M35 3v14M28 10h14"/>
+      </svg>
+      <strong>Drop photos or folders here</strong>
+      <span>JPEG, PNG, HEIC and WebP</span>
+      <div class="pm-actions">
+        <button type="button" data-files>Choose files</button>
+        <button type="button" data-folder>Choose folder</button>
+      </div>
+      <input hidden id="pm-files" type="file" multiple accept=".jpg,.jpeg,.png,.heic,.webp">
+      <input hidden id="pm-folder" type="file" multiple webkitdirectory>
+    </div>
+    <p>Includes subfolders. Up to 500 pictures, 32 MiB each, 512 MiB total. Exact duplicates are skipped.</p>
+    <div id="pm-selection" hidden>
+      <label>Batch name <input maxlength="120" id="pm-label" autocomplete="off" required></label>
+      <ul id="pm-list"></ul>
+    </div>
+  </div>
+  <progress hidden aria-label="Import progress"></progress>
+  <div role="status" aria-live="polite" id="pm-status"></div>
+  <p class="pm-note">Encrypted on this Mac. Originals keep embedded metadata, including GPS. Keep your source files until offsite backup is available.</p>
+  <section id="pm-receipts" hidden aria-label="Local imports"></section>
+  <footer class="pm-actions">
+    <button type="button" id="pm-cancel">Cancel</button>
+    <button type="button" id="pm-start" disabled>Import photos</button>
+  </footer>
+</dialog>

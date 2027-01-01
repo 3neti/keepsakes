@@ -166,3 +166,10 @@
 !/photo_preview.swift
 !/photo_batches.py
 !/tests/test_photo_batches.py
+
+!/photo_uploads.py
+!/templates/add_photos.html
+!/static/add_photos.css
+!/static/add_photos.js
+!/tests/test_photo_uploads.py
+!/tests/add_photos.cjs

@@ -1,0 +1,134 @@
+"""Isolated photo import API tests and optional fixture for add_photos.cjs."""
+import base64
+from pathlib import Path
+import secrets
+import tempfile
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
+import httpx
+
+from builtin_auth import COOKIE
+from photo_batches import PHOTO_KEY, inspect_batch
+from photo_uploads import PhotoUploads
+
+
+def fixture(root, origin):
+    site = FastAPI()
+    uploads = PhotoUploads()
+    viewer = SimpleNamespace(read=lambda _: b"[]")
+    vault = SimpleNamespace(keys={PHOTO_KEY: "AGE-SECRET-KEY-PQ-1" + "B"*58},
+                            viewer=viewer, session="test", deadline=time.time()+300)
+    login = SimpleNamespace(vault=vault, viewer_scope=SimpleNamespace(get=lambda: viewer),
+                            session_hash=lambda token: token)
+    settings = SimpleNamespace(herd=True, builtin=True, data=root, login=login, origin=origin)
+    site.mount("/static", StaticFiles(directory="static"))
+
+    @site.get("/")
+    def home():
+        return HTMLResponse('<article><nav class="ks-import-nav"></nav></article>' +
+                            Path("templates/add_photos.html").read_text())
+
+    @site.post("/photo-import/{action}")
+    async def submit(request: Request, action: str):
+        request.cookies[COOKIE] = "test"
+        request.state.media_keys = vault.keys
+        return await uploads.handle(request, settings, action)
+    @site.get("/photo-import/{batch}/{item}/{kind}.jpg")
+    async def image(request: Request, batch: str, item: str, kind: str):
+        request.cookies[COOKIE] = "test"
+        request.state.media_keys = vault.keys
+        return await uploads.picture(request, settings, batch, item, kind)
+
+    return site, uploads, settings
+
+
+class UploadTests(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory())).resolve()
+        origin = "https://test.invalid"
+        site, self.uploads, self.settings = fixture(self.root, origin)
+        self.addCleanup(self.uploads.close)
+        self.enterContext(patch("photo_batches.render", return_value=(
+            "image/png", {"preview": b"preview", "thumb": b"thumb"})))
+        self.client = await self.enterAsyncContext(httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=site), base_url=origin + "/photo-import/",
+            headers={"origin": origin}))
+
+    async def start(self, count=1):
+        response = await self.client.post("start", json=dict(label="Synthetic", count=count))
+        self.assertEqual(response.status_code, 200)
+        self.client.headers["x-photo-upload"] = response.json()["token"]
+        self.box = AESGCM(base64.b64decode(response.json()["key"]))
+
+    async def send(self, index=0):
+        nonce = secrets.token_bytes(12)
+        return await self.client.post("picture", headers={"x-photo-index": str(index),
+            "content-type": "application/octet-stream"},
+            content=nonce + self.box.encrypt(nonce, b"example", str(index).encode()))
+
+    async def test_publish_only_on_finish_and_skip_retry(self):
+        await self.start(2)
+        self.assertEqual((await self.send()).json()["processed"], 1)
+        self.assertEqual((await self.send(1)).json()["skipped"], 1)
+        self.assertEqual(list(self.root.rglob("*.kphoto")), [])
+        result = (await self.client.post("finish")).json()
+        self.assertEqual(result["imported"], 1)
+        self.assertEqual(result["backup"], "pending")
+        path, = self.root.rglob("*.kphoto")
+        inspect_batch(path, self.settings.login.vault.keys[PHOTO_KEY], path.stem, verify=True)
+        receipt, = (await self.client.post("receipts")).json()
+        route = receipt["batch"] + "/" + receipt["items"][0] + "/"
+        self.assertEqual((await self.client.get(route + "original.jpg")).status_code, 404)
+        self.assertEqual((await self.client.get(route + "thumb.jpg")).content, b"thumb")
+        await self.start()
+        self.assertEqual((await self.send()).json()["skipped"], 1)
+        self.assertEqual((await self.client.post("finish")).json()["imported"], 0)
+        self.assertEqual(list(self.root.rglob("*.kphoto")), [path])
+
+    async def test_cancel_expire_and_incomplete(self):
+        for action in ["cancel", "expire", "finish"]:
+            await self.start(2)
+            await self.send()
+            if action == "expire":
+                await self.uploads.expire(self.uploads.job)
+            else:
+                self.assertEqual((await self.client.post(action)).status_code, 204 if action=="cancel" else 422)
+            self.assertIsNone(self.uploads.job)
+            self.assertFalse(list((self.root / "photo-increments").iterdir()))
+
+    async def test_unauthorized_tampered_reordered_and_locked(self):
+        self.assertEqual((await self.client.post("start", headers={"origin": "https://other.invalid"})).status_code, 403)
+        self.settings.herd = False
+        self.assertEqual((await self.client.post("start")).status_code, 404)
+        self.settings.herd = True
+        await self.start()
+        self.assertEqual((await self.client.post("cancel", headers={"x-photo-upload":"wrong"})).status_code, 409)
+        self.assertEqual((await self.send(1)).status_code, 422)
+        await self.start()
+        response = await self.client.post("picture", content=b"not encrypted"*4,
+            headers={"x-photo-index":"0","content-type":"application/octet-stream"})
+        self.assertEqual(response.status_code, 422)
+        await self.start()
+        await self.send()
+        self.settings.login.vault.keys = None
+        self.assertEqual((await self.client.post("finish")).status_code, 423)
+        self.assertFalse(list(self.root.rglob("*.kphoto")))
+
+
+if __name__ == "__main__":
+    import socket
+    import uvicorn
+    with tempfile.TemporaryDirectory() as folder, socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        origin = "http://127.0.0.1:" + str(sock.getsockname()[1])
+        site, uploads, settings = fixture(Path(folder).resolve(), origin)
+        print(origin, flush=True)
+        uvicorn.Server(uvicorn.Config(site, log_level="error")).run(sockets=[sock])
+        uploads.close()

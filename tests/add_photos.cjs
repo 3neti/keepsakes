@@ -1,0 +1,83 @@
+// Standalone local acceptance test. Uses a temporary encrypted store and synthetic PNGs.
+const {chromium} = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const {spawn} = require('node:child_process');
+const {once} = require('node:events');
+
+(async () => {
+  const child = spawn('.venv/bin/python', ['-B','tests/test_photo_uploads.py'], {
+    env: {PATH:process.env.PATH, HOME:os.homedir(), PYTHONPATH:process.cwd()}, stdio:['ignore','pipe','inherit']
+  });
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'picker-'));
+  let browser;
+  try {
+    const [line] = await once(child.stdout, 'data');
+    const origin = line.toString().trim();
+    browser = await chromium.launch();
+    const page = await browser.newPage();
+    page.setDefaultTimeout(12000);
+    const errors = [];
+    page.on('pageerror', e => errors.push(e.message));
+    await page.goto(origin);
+    const png = async color => Buffer.from(await page.evaluate(value => {
+      const canvas = document.createElement('canvas');
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = value;
+      ctx.fillRect(0,0,300,150);
+      return canvas.toDataURL().split(',')[1];
+    },color), 'base64');
+    const a = await png('orange'), b = await png('navy');
+    const open = () => page.click('#pm-open');
+    const status = text => page.locator('#pm-status').filter({hasText:text}).waitFor();
+    const choose = async (kind, files) => {
+      const picker = page.waitForEvent('filechooser');
+      await page.click('[data-' + kind + ']');
+      await (await picker).setFiles(files);
+    };
+    await open();
+    await choose('files', [a,b].map((buffer,i)=>({name:i+'.png',mimeType:'image/png',buffer})));
+    await status('2 selected');
+    await page.click('#pm-start');
+    await status('Processing');
+    await page.click('#pm-cancel');
+    await status('Import cancelled');
+    fs.mkdirSync(path.join(dir,'sub'));
+    fs.writeFileSync(path.join(dir,'sub','inside.png'), a);
+    fs.writeFileSync(path.join(dir,'outside.png'), b);
+    fs.writeFileSync(path.join(dir,'other.txt'), 'ignore');
+    await choose('folder', dir);
+    await status('2 selected');
+    await status('1 unsupported');
+    await page.click('#pm-start');
+    await status('2 imported');
+    await page.click('#pm-cancel');
+    await page.reload();
+    await open();
+    await page.click('#pm-receipts summary');
+    await page.waitForFunction(() => [...document.querySelectorAll('#pm-receipts img')]
+      .filter(img => img.naturalWidth > 0).length === 2);
+    await page.locator('#pm-receipts button').first().click();
+    await page.waitForFunction(() => document.querySelector('.pm-large')?.naturalWidth > 0);
+    await page.click('#pm-receipts summary');
+    await page.setViewportSize({width:375,height:690});
+    const transfer = await page.evaluateHandle(data => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([Uint8Array.from(data)],'repeat.png',{type:'image/png'}));
+      return dt;
+    },Array.from(a));
+    await page.dispatchEvent('#pm-drop','drop',{dataTransfer:transfer});
+    await status('1 selected');
+    assert(await page.locator('#pm-add').evaluate(d => d.scrollWidth <= d.clientWidth));
+    await page.click('#pm-start');
+    await status('1 exact duplicates skipped');
+    assert.deepEqual(errors, []);
+    console.log('Files, cancellation, nested folder, encrypted commit, drag/drop, mobile and duplicate retry passed.');
+  } finally {
+    if (browser) await browser.close();
+    child.kill();
+    fs.rmSync(dir, {recursive:true,force:true});
+  }
+})().catch(e => {console.error(e); process.exitCode=1;});

@@ -482,6 +482,20 @@ async def annotations(request: Request):
         return PlainTextResponse("Saved pages unavailable", status_code=503)
 
 
+if settings.builtin and settings.login.vault is not None:
+    from photo_uploads import PhotoUploads
+
+    photo_uploads = PhotoUploads()
+
+    @app.post("/photo-import/{action}")
+    async def photo_import(request: Request, action: str):
+        return await photo_uploads.handle(request, settings, action)
+
+    @app.get("/photo-import/{batch}/{item}/{kind}.jpg")
+    async def imported_picture(request: Request, batch: str, item: str, kind: str):
+        return await photo_uploads.picture(request, settings, batch, item, kind)
+
+
 @app.post("/search")
 async def search(request: Request):
     if (request.headers.get("origin") != settings.origin
@@ -528,6 +542,10 @@ async def view(port: int, path: str, request: Request):
     def render_page(content):
         content = photo_imports.enhance(content, current_catalog().parent, settings.data, cards[port],
                                        path, request.query_params, templates)
+        if (settings.builtin and current_viewer() and cards[port].get("identity") == "photo-memories/media-library/paths.json"
+                and path in {"", "index.html", "photos/", "photos/index.html"}):
+            picker = templates.get_template("add_photos.html").render().encode()
+            content = content.replace(b"</body>", picker + b"</body>", 1)
         display = redemption.display(current_catalog().parent, cards[port], path, content)
         if display["layout"] == "journal":
             record = timeline.record_context(current_catalog().parent, cards[port], path)

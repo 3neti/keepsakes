@@ -179,6 +179,22 @@ class PhotoBatches:
 
     def commit(self, label, pictures):
         """Consume a selection once. Failure publishes nothing. Retries skip exact matches."""
+        writer = self.begin(label)
+        try:
+            next(writer)
+            for data in pictures:
+                if data is None:
+                    raise ValueError("Invalid picture")
+                writer.send(data)
+            try:
+                writer.send(None)
+            except StopIteration as done:
+                return done.value
+        finally:
+            writer.close()
+
+    def begin(self, label):
+        """Send pictures sequentially, None to publish, or close to discard."""
         if not isinstance(label, str) or not label.strip() or len(label) > 120 or not label.isprintable():
             raise ValueError("Invalid import label")
         with self._writer():
@@ -194,8 +210,13 @@ class PhotoBatches:
                 path = Path(work) / "pending"
                 with os.fdopen(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as out:
                     with ZipFile(out, "w") as archive:
-                        for count, data in enumerate(pictures, 1):
+                        count = 0
+                        while True:
+                            data = yield dict(processed=count, skipped=skipped)
                             self._identity()
+                            if data is None:
+                                break
+                            count += 1
                             if count > MAX_COUNT or not isinstance(data, bytes) or not 0 < len(data) <= MAX_IMAGE:
                                 raise ValueError("Invalid picture or import limit exceeded")
                             total += len(data)
@@ -203,6 +224,7 @@ class PhotoBatches:
                                 raise ValueError("Batch too large")
                             sha = digest(data)
                             if sha in known:
+                                del data
                                 skipped += 1
                                 continue
                             if sha[:12] in ids:
@@ -217,6 +239,7 @@ class PhotoBatches:
                                              hashes={k: digest(parts[k]) for k in KINDS}))
                             ids.add(sha[:12])
                             known.add(sha)
+                            del data, parts
                         if not rows:
                             return dict(batch=None, imported=0, skipped=skipped)
                         now = datetime.now(ZoneInfo("Asia/Manila"))

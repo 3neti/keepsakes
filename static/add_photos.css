@@ -1,0 +1,42 @@
+#pm-open,#pm-add button {
+  font:600 14px/1.3 system-ui,sans-serif; cursor:pointer; padding:11px 17px; border:1px solid #b8cec6;
+  border-radius:24px; color:#154c42; background:#fff;
+}
+#pm-open {margin-left:auto}
+#pm-open,#pm-add #pm-start,#pm-add [data-files] {background:#15564d;color:white;border-color:#15564d}
+#pm-add button:disabled {opacity:.52;cursor:default}
+#pm-add button:enabled:hover,#pm-open:hover {filter:brightness(.92)}
+#pm-add :focus-visible,#pm-open:focus-visible {outline:3px solid #d48a25;outline-offset:3px}
+#pm-add [hidden],#pm-open[hidden] {display:none!important}
+#pm-add {
+  box-sizing:border-box; inset:0; margin:auto; width:min(540px,94vw); max-height:92dvh; overflow:auto;
+  border:0; border-radius:22px; padding:clamp(16px,4vw,28px); background:white; color:#173e38;
+  box-shadow:0 24px 90px #0d2d3055; font:14px/1.45 system-ui,sans-serif;
+}
+#pm-add::backdrop {background:#061d22a6}
+#pm-add header,#pm-add .pm-actions {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#pm-add small {letter-spacing:.14em;color:#507267;font-weight:700}
+#pm-add h2 {font:650 26px/1.3 system-ui,sans-serif;margin:3px 0 0}
+#pm-add [data-close] {border:0;font-size:25px;padding:4px 12px}
+#pm-drop {display:grid;justify-items:center;gap:5px;margin-top:18px;padding:22px 10px;border:2px dashed #a2c3b9;border-radius:16px;background:#f2f8f5;text-align:center}
+#pm-drop strong {font-size:17px}
+#pm-drop .pm-actions {margin-top:10px;justify-content:center}
+#pm-drop.over {background:#d3efe5;border-color:#15564d}
+#pm-add p {font-size:13px;color:#4d665e;margin:12px 0}
+#pm-add .pm-note {padding:12px;background:#f8f5ec;border-radius:10px;color:#5a5034}
+#pm-label {display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:9px;border:1px solid #aac5bc;border-radius:8px;background:white;color:#183c36;font:inherit}
+#pm-list {padding:0;list-style:none;max-height:130px;overflow:auto}
+#pm-list li {display:flex;align-items:center;gap:10px;border-bottom:1px solid #e4eee9;padding:5px 0}
+#pm-list span {flex:1;overflow-wrap:anywhere}
+#pm-list button {font-size:12px;padding:5px 10px}
+#pm-status {font-weight:600;overflow-wrap:anywhere}
+#pm-status.error {color:#a32d22}
+#pm-add progress {width:100%;accent-color:#15564d;margin:20px 0 8px}
+#pm-add footer {padding-top:6px}
+
+#pm-receipts {border-top:1px solid #d8e3df;padding:12px 0;margin-bottom:6px}
+#pm-receipts summary {cursor:pointer;padding:8px 0;overflow-wrap:anywhere}
+#pm-receipts details div {display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:6px;max-height:230px;overflow:auto}
+#pm-receipts img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
+#pm-receipts button {padding:0;border:0;border-radius:8px}
+#pm-receipts .pm-large {display:block;max-height:48dvh;object-fit:contain;aspect-ratio:auto;margin:10px auto}
