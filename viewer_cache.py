@@ -63,6 +63,7 @@ class Viewer:
 
     def close(self):
         self.__dict__.pop("photo_review_key", None)
+        self.catalog = MemoryPath('/library/library.toml', viewer=self)
         self.box = None
         self.archive.close()
         self.search.close()
@@ -108,7 +109,7 @@ class MemoryPath(PurePosixPath):
     def stat(self):
         if not self.is_file():
             raise FileNotFoundError(self.name)
-        return SimpleNamespace(st_size=self.viewer.index[self.key()][1], st_mtime_ns=0)
+        return SimpleNamespace(st_size=self.viewer.index[self.key()][1], st_mtime_ns=getattr(self.viewer, 'revision', 0))
 
     def read_bytes(self):
         return self.viewer.read(self.key())

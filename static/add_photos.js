@@ -14,6 +14,7 @@
     status.textContent = text;
     status.classList.toggle('error', error);
   };
+  let refreshOnClose = false;
   function reset() {
     files = [];
     scanning = false;
@@ -38,7 +39,7 @@
       const batches = await send('receipts');
       if (run !== generation || !dialog.open || !batches.length) return;
       const title = document.createElement('strong');
-      title.textContent = 'Local imports · awaiting gallery integration';
+      title.textContent = 'Local imports · backup pending';
       history.append(title);
       for (const batch of batches) {
         const group = document.createElement('details'), summary = document.createElement('summary');
@@ -350,6 +351,7 @@
       reset();
       history.replaceChildren();
       dialog.close();
+      if (refreshOnClose) location.reload();
     }
   }
   dialog.oncancel = e => { e.preventDefault(); stop(); };
@@ -399,6 +401,15 @@
       $('#pm-select').hidden = true;
       cancel.textContent = 'Done';
       say(result.imported + ' imported on this Mac · ' + result.skipped + ' exact duplicates skipped.');
+      if (result.visible) {
+        refreshOnClose = true;
+        const recent = document.createElement('a');
+        recent.textContent = 'View Recently Added →';
+        recent.href = location.pathname.match(/^\/view\/\d+\//)[0] + 'photos/?recent=1';
+        status.append(' ', recent);
+      } else if (result.visible === false) {
+        say(result.imported + ' imported on this Mac. Gallery refresh unavailable. Check your local imports.', true);
+      }
     } catch (e) {
       let discarded = !job;
       if (job) {

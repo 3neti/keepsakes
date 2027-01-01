@@ -119,6 +119,16 @@ class LibraryLock:
             self.attempts.clear()
             self.session, self.keys = session, keys
             self.arm()
+            if viewer is not None:
+                from photo_batches import PhotoBatches
+                from photo_projection import refresh
+                root = self.cache.parent.parent.parent
+                if os.path.lexists(root / 'photo-increments'):
+                    try:
+                        store = PhotoBatches(root, self, session)
+                        await asyncio.to_thread(refresh, store)
+                    except (ValueError, OSError):
+                        viewer.photo_error = True
             return RedirectResponse('/', 303)
 
 

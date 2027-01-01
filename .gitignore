@@ -173,3 +173,6 @@
 !/static/add_photos.js
 !/tests/test_photo_uploads.py
 !/tests/add_photos.cjs
+
+!/photo_projection.py
+!/tests/test_photo_projection.py

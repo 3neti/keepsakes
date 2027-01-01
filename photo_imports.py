@@ -58,11 +58,17 @@ def enhance(content, root, data, card, path, query, templates):
     spec = card.get("timeline") or {}
     if spec.get("kind") != "album" or b"<article " not in content:
         return content
+    increments = getattr(getattr(root, "viewer", None), "receipts", [])
     try:
-        receipt = json.loads((data / "recovery/photo-imports.json").read_text())
+        try:
+            receipt = json.loads((data / "recovery/photo-imports.json").read_text())
+        except FileNotFoundError:
+            if not increments:
+                return content
+            receipt = {"source": spec["source"], "batches": []}
         if receipt["source"] != spec["source"]:
             return content
-        records = items(json.loads(inside(root, spec["source"]).read_text()), receipt["batches"])
+        records = items(json.loads(inside(root, spec["source"]).read_text()), receipt["batches"] + increments)
     except (OSError, ValueError, KeyError, TypeError):
         return content
     if not records:

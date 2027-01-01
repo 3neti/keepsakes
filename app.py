@@ -166,6 +166,8 @@ def read_catalog(path, *, counts=True, include_herd=False):
                 mapping = json.loads(source.read_text())
                 count = len({value for key, value in mapping.items()
                              if key.startswith(row.get("prefix", ""))})
+                if row["index"] == "photo-memories/media-library/paths.json":
+                    count += getattr(getattr(path, "viewer", None), "count", 0)
         except (OSError, ValueError, AttributeError, TypeError):
             pass
         cards.append(dict(herd_site=herd_site, identity=row["index"], manifest=row.get("manifest"),
@@ -546,6 +548,11 @@ async def view(port: int, path: str, request: Request):
                 and path in {"", "index.html", "photos/", "photos/index.html"}):
             picker = templates.get_template("add_photos.html").render().encode()
             content = content.replace(b"</body>", picker + b"</body>", 1)
+        if (cards[port].get("identity") == "photo-memories/media-library/paths.json"
+                and getattr(current_viewer(), "photo_error", False)):
+            content = re.sub(rb"<article [^>]*>", lambda m: m[0] +
+                             b'<p role="alert">Some local imports could not be loaded. '
+                             b'Keep your files and check the encrypted batches.</p>', content, count=1)
         display = redemption.display(current_catalog().parent, cards[port], path, content)
         if display["layout"] == "journal":
             record = timeline.record_context(current_catalog().parent, cards[port], path)

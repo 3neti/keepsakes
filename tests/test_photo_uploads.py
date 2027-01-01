@@ -20,12 +20,26 @@ from photo_batches import PHOTO_KEY, inspect_batch
 from photo_uploads import PhotoUploads
 
 
-def fixture(root, origin):
+def fixture(root, origin, published=False):
     site = FastAPI()
     uploads = PhotoUploads()
     viewer = SimpleNamespace(read=lambda _: b"[]")
     vault = SimpleNamespace(keys={PHOTO_KEY: "AGE-SECRET-KEY-PQ-1" + "B"*58},
                             viewer=viewer, session="test", deadline=time.time()+300)
+    if published:
+        from test_photo_projection import create_library, render_response
+        from viewer_cache import Viewer
+        cache, vault.keys = create_library(root, vault.keys[PHOTO_KEY])
+        viewer = vault.viewer = Viewer(cache, vault.keys)
+
+        @site.get("/view/8772/{path:path}")
+        def album(path: str, request: Request):
+            response = render_response(viewer, vault.keys, root, path, request)
+            if path in {"", "photos/"}:
+                picker = Path("templates/add_photos.html").read_bytes()
+                return HTMLResponse(response.body.replace(b"</body>", picker + b"</body>"))
+            return response
+
     login = SimpleNamespace(vault=vault, viewer_scope=SimpleNamespace(get=lambda: viewer),
                             session_hash=lambda token: token)
     settings = SimpleNamespace(herd=True, builtin=True, data=root, login=login, origin=origin)
@@ -165,7 +179,8 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder, socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         origin = "http://127.0.0.1:" + str(sock.getsockname()[1])
-        site, uploads, settings = fixture(Path(folder).resolve(), origin)
+        site, uploads, settings = fixture(Path(folder).resolve(), origin, published=True)
         print(origin, flush=True)
         uvicorn.Server(uvicorn.Config(site, log_level="error")).run(sockets=[sock])
         uploads.close()
+        settings.login.vault.viewer.close()

@@ -21,7 +21,8 @@ const {once} = require('node:events');
     page.setDefaultTimeout(12000);
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
-    await page.goto(origin);
+    const gallery = origin + '/view/8772/';
+    await page.goto(gallery);
     const png = async color => Buffer.from(await page.evaluate(value => {
       const canvas = document.createElement('canvas');
       const ctx = canvas.getContext('2d');
@@ -75,10 +76,27 @@ const {once} = require('node:events');
     await status('2 selected');
     await page.selectOption('#pm-apply','chats');
     await page.locator('#pm-list li:visible select').first().selectOption('signatures');
+    await page.fill('#pm-label', 'Chromium Spring');
     await page.click('#pm-start');
     await status('2 imported');
-    await page.click('#pm-cancel');
-    await page.reload();
+    await page.click('#pm-status a');
+    await page.waitForURL(gallery + 'photos/?recent=1');
+    assert.equal(await page.locator('.ks-import-grid .ks-new').count(), 2);
+    await page.selectOption('select[name=cat]', 'signatures');
+    await page.click('.ks-imports button');
+    await page.waitForURL(/cat=signatures/);
+    assert.equal(await page.locator('.ks-import-grid a').count(), 1);
+    await page.click('.ks-import-grid a');
+    await page.waitForFunction(() => document.querySelector('.detail img')?.naturalWidth > 0);
+    assert.match(await page.locator('h1').innerText(), /Chromium Spring/);
+    for (const slug of ['signatures','chats','timeline']) {
+      await page.goto(gallery + slug + '/');
+      const expected = slug === 'timeline' ? 2 : 1;
+      await page.waitForFunction(n => [...document.querySelectorAll('.album img')]
+        .filter(image => image.naturalWidth > 0).length === n, expected);
+    }
+    await page.goto(gallery);
+    assert.match(await page.locator('article').innerText(), /3 originals/);
     await open();
     await page.click('#pm-receipts summary');
     await page.waitForFunction(() => [...document.querySelectorAll('#pm-receipts img')]

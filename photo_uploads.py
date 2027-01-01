@@ -169,6 +169,9 @@ class PhotoUploads:
                     raise ValueError
                 result = await run_in_threadpool(job.advance, None)
                 self.close()
+                if result['imported']:
+                    from photo_projection import refresh
+                    result['visible'] = await run_in_threadpool(refresh, store)
                 return JSONResponse(result)
             except (ValueError, TypeError, KeyError, InvalidTag, ClientDisconnect, TimeoutError):
                 self.close()
