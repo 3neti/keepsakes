@@ -23,15 +23,49 @@
     <p>Includes subfolders. Up to 500 pictures, 32 MiB each, 512 MiB total. Exact duplicates are skipped.</p>
     <div id="pm-selection" hidden>
       <label>Batch name <input maxlength="120" id="pm-label" autocomplete="off" required></label>
-      <ul id="pm-list"></ul>
+      <div class="pm-review-tools">
+        <select id="pm-filter" aria-label="Show pictures">
+          <option value="all">All pictures</option>
+          <option value="new">New pictures</option>
+          <option value="chosen">Selected</option>
+          <option value="duplicate">Duplicates</option>
+          <option value="review">Needs review</option>
+          <option value="invalid">Unreadable</option>
+        </select>
+        <button type="button" id="pm-all">Select all new</button>
+        <button type="button" id="pm-none">Deselect all</button>
+        <select id="pm-apply" aria-label="Classify selected pictures">
+          <option value="">Classify selected…</option>
+          <option value="photos">Photograph</option>
+          <option value="chats">Conversation</option>
+          <option value="signatures">Signature</option>
+          <option value="screens">Screenshot</option>
+          <option value="review">Needs review</option>
+        </select>
+      </div>
+      <p>Categories are suggested from filenames. Review them before importing. Choose a thumbnail to enlarge it.</p>
+      <ul id="pm-list" aria-label="Pictures for review"></ul>
+      <p id="pm-empty" hidden>No pictures match this filter.</p>
+      <template id="pm-card">
+        <li class="pm-card">
+          <button type="button" class="pm-zoom"><img alt="" loading="lazy"></button>
+          <label><input type="checkbox"><span></span></label>
+          <div class="pm-badge"></div>
+          <select></select>
+        </li>
+      </template>
     </div>
   </div>
   <progress hidden aria-label="Import progress"></progress>
   <div role="status" aria-live="polite" id="pm-status"></div>
-  <p class="pm-note">Encrypted on this Mac. Originals keep embedded metadata, including GPS. Keep your source files until offsite backup is available.</p>
+  <p class="pm-note">Reviewed in memory on this Mac. Only selected pictures are saved, encrypted. Originals keep embedded metadata, including GPS. Keep your source files until offsite backup is available.</p>
   <section id="pm-receipts" hidden aria-label="Local imports"></section>
   <footer class="pm-actions">
     <button type="button" id="pm-cancel">Cancel</button>
     <button type="button" id="pm-start" disabled>Import photos</button>
   </footer>
+</dialog>
+<dialog id="pm-view" aria-label="Picture preview">
+  <div><span></span><button type="button">Close preview</button></div>
+  <img alt="Enlarged picture">
 </dialog>

@@ -25,10 +25,6 @@
 #pm-add p {font-size:13px;color:#4d665e;margin:12px 0}
 #pm-add .pm-note {padding:12px;background:#f8f5ec;border-radius:10px;color:#5a5034}
 #pm-label {display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:9px;border:1px solid #aac5bc;border-radius:8px;background:white;color:#183c36;font:inherit}
-#pm-list {padding:0;list-style:none;max-height:130px;overflow:auto}
-#pm-list li {display:flex;align-items:center;gap:10px;border-bottom:1px solid #e4eee9;padding:5px 0}
-#pm-list span {flex:1;overflow-wrap:anywhere}
-#pm-list button {font-size:12px;padding:5px 10px}
 #pm-status {font-weight:600;overflow-wrap:anywhere}
 #pm-status.error {color:#a32d22}
 #pm-add progress {width:100%;accent-color:#15564d;margin:20px 0 8px}
@@ -40,3 +36,44 @@
 #pm-receipts img {display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px}
 #pm-receipts button {padding:0;border:0;border-radius:8px}
 #pm-receipts .pm-large {display:block;max-height:48dvh;object-fit:contain;aspect-ratio:auto;margin:10px auto}
+#pm-add.reviewing {width:min(980px,96vw);padding:16px 20px}
+#pm-add.reviewing #pm-drop {margin-top:8px}
+#pm-add.reviewing footer {position:sticky;bottom:-16px;background:white;padding:10px 0;border-top:1px solid #dce8e4;z-index:1}
+#pm-add.reviewing .pm-note {font-size:12px;padding:7px 10px}
+#pm-add.reviewing #pm-select p {margin:7px 0}
+#pm-add.reviewing #pm-list {margin:8px 0}
+#pm-add.reviewing #pm-list .pm-card {scroll-margin-bottom:68px}
+#pm-add.reviewing #pm-drop {display:flex;justify-content:center;gap:12px;padding:10px;flex-wrap:wrap}
+#pm-add.reviewing #pm-drop :is(svg,span) {display:none}
+#pm-add.reviewing #pm-drop .pm-actions {margin:0}
+#pm-add.reviewing #pm-drop strong {font-size:14px}
+#pm-add .pm-review-tools {display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+#pm-add .pm-review-tools button,#pm-add select {padding:7px 10px;font:600 13px/1.4 system-ui,sans-serif}
+#pm-add select {min-width:0;max-width:100%;border:1px solid #acc9bf;background:white;color:#17433c;border-radius:9px;appearance:auto}
+#pm-apply {margin-left:auto}
+#pm-list {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(158px,100%),1fr));gap:12px;padding:3px;list-style:none;max-height:43dvh;overflow:auto;overscroll-behavior:contain}
+#pm-list .pm-card {display:flex;flex-direction:column;gap:7px;background:#fafbf9;border:1px solid #dce6e2;border-radius:13px;padding:8px;margin:0;min-width:0}
+#pm-list .pm-card:has(input:checked) {background:#eff8f4;border-color:#3b8671;box-shadow:inset 0 0 0 1px #3b8671}
+#pm-list .pm-card.locked {background:#f3f2ef;color:#6a6255}
+#pm-list .pm-zoom {width:100%;aspect-ratio:4/3;padding:0;border:0;background:#e1e8e4;border-radius:8px;overflow:hidden;cursor:zoom-in}
+#pm-list img {width:100%;height:100%;object-fit:contain;display:block}
+#pm-list .pm-card label {display:flex;gap:6px;align-items:center;font-weight:600;font-size:13px}
+#pm-list input {appearance:auto;width:17px;height:17px;flex:none;accent-color:#15564d}
+#pm-list span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pm-list .pm-badge {font-size:12px;font-weight:600;overflow-wrap:anywhere}
+#pm-list select {width:100%;margin-top:auto}
+#pm-list .locked .pm-badge {color:#854d14}
+#pm-view {border:0;padding:12px;border-radius:16px;background:#102823;color:white;margin:auto;max-width:94vw;max-height:94dvh;font:14px system-ui,sans-serif}
+#pm-view::backdrop {background:#081b19d9}
+#pm-view img {display:block;object-fit:contain;max-height:76dvh;max-width:85vw;margin:auto}
+#pm-view div {display:flex;gap:14px;align-items:center;justify-content:space-between;margin:8px 0}
+#pm-view span {overflow-wrap:anywhere}
+#pm-view button {background:white;color:#17433c;padding:10px 18px;border-radius:20px;cursor:pointer}
+@media(max-width:560px){
+  #pm-add.reviewing {padding-inline:10px}
+  #pm-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #pm-add .pm-review-tools>* {flex:1 1 42%}
+  #pm-add .pm-review-tools button,#pm-list select {font-size:12px;padding:7px 4px}
+  #pm-add.reviewing #pm-drop strong {display:none}
+  #pm-list .pm-card {padding:5px}
+}

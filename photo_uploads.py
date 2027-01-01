@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
-from photo_batches import MAX_COUNT, MAX_IMAGE, PhotoBatches
+from photo_batches import MAX_COUNT, MAX_IMAGE, PhotoBatches, Selection
 
 
 async def limited(request, limit):
@@ -33,10 +33,17 @@ class Upload:
         self.writer = store.begin(label)
         self.timer = None
 
-    def advance(self, payload):
+    def advance(self, payload, reviewed=False):
         if payload is not None:
             # Herd may spool request bodies. Only ciphertext crosses that boundary.
-            data = AESGCM(self.key).decrypt(payload[:12], payload[12:], str(self.index).encode())
+            aad = str(self.index).encode() + (b"/review-v1" if reviewed else b"")
+            data = AESGCM(self.key).decrypt(payload[:12], payload[12:], aad)
+            if reviewed:
+                header, separator, raw = data.partition(b"\n")
+                if not separator or len(header) > 80:
+                    raise ValueError("Missing selection")
+                sha, category = header.decode("ascii").split("/")
+                data = Selection(raw, category, sha)
             result = self.writer.send(data)
             self.index += 1
             return result
@@ -50,6 +57,7 @@ class Upload:
 class PhotoUploads:
     def __init__(self):
         self.lock = asyncio.Lock()
+        self.decoder = asyncio.Semaphore(2)
         self.job = None
 
     def close(self):
@@ -90,11 +98,34 @@ class PhotoUploads:
             store = PhotoBatches.for_request(settings, request)
         except (PermissionError, KeyError):
             return Response(status_code=423)
+        if action in {"review-key", "thumb", "preview"}:
+            # A fresh Viewer is created on each unlock. Never persist the transport key.
+            if not hasattr(store.viewer, "photo_review_key"):
+                store.viewer.photo_review_key = AESGCM.generate_key(bit_length=256)
+            key = store.viewer.photo_review_key
+            if action == "review-key":
+                return JSONResponse(dict(key=base64.b64encode(key).decode()),
+                                    headers={"Cache-Control": "private, no-store"})
+            if request.headers.get("content-type") != "application/octet-stream":
+                return Response(status_code=415)
+            try:
+                async with self.decoder:
+                    body = await asyncio.wait_for(limited(request, MAX_IMAGE + 28), 60)
+                    data = AESGCM(key).decrypt(body[:12], body[12:], action.encode())
+                    result = await run_in_threadpool(store.review, data, action)
+                    return JSONResponse(result, headers={"Cache-Control": "private, no-store"})
+            except PermissionError:
+                return Response(status_code=423)
+            except (ValueError, ClientDisconnect, TimeoutError):
+                return Response(status_code=422)
+            except (OSError, KeyError, InvalidTag, BadZipFile):
+                return Response(status_code=503)
         if action == "receipts":
             try:
                 batches = await run_in_threadpool(store.catalog)
                 return JSONResponse([dict(batch=b["id"], label=b["label"], added=b["day"],
-                                          items=[r["id"] for r in b["rows"]])
+                                          items=[r["id"] for r in b["rows"]],
+                                          categories=[r["cat"] for r in b["rows"]])
                                      for b in reversed(batches)])
             except (ValueError, OSError, KeyError, InvalidTag, BadZipFile):
                 return Response(status_code=503)
@@ -128,8 +159,10 @@ class PhotoUploads:
                     if (job.index >= job.count or request.headers.get("x-photo-index") != str(job.index)
                             or request.headers.get("content-type") != "application/octet-stream"):
                         raise ValueError
-                    body = await asyncio.wait_for(limited(request, MAX_IMAGE + 28), 60)
-                    result = await run_in_threadpool(job.advance, body)
+                    reviewed = request.headers.get("x-photo-format") == "review-v1"
+                    limit = MAX_IMAGE + 28 + (81 if reviewed else 0)
+                    body = await asyncio.wait_for(limited(request, limit), 60)
+                    result = await run_in_threadpool(job.advance, body, reviewed)
                     self.arm(job)
                     return JSONResponse(result)
                 if job.index != job.count:

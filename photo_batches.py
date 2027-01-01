@@ -5,6 +5,7 @@ The caller supplies bounded image bytes, never browser paths or filesystem names
 Run blocking operations off the HTTP event loop. No plaintext staging or key files.
 """
 import base64
+from dataclasses import dataclass
 from contextlib import contextmanager
 from datetime import datetime
 import fcntl
@@ -31,6 +32,16 @@ MAX_BATCH = 512 * 1024 * 1024
 MAX_COUNT = 500
 KINDS = ("original", "thumb", "preview")
 FORMAT = b"keepsakes/photo-batch/v1"
+
+
+PHOTO_CATEGORIES = frozenset({"photos", "screens", "chats", "signatures", "review"})
+
+
+@dataclass(frozen=True, repr=False)
+class Selection:
+    data: bytes
+    category: str
+    reviewed_sha: str
 
 
 def digest(data):
@@ -159,6 +170,24 @@ class PhotoBatches:
         self._identity()
         return sorted(batches, key=lambda b: b["added"])
 
+    def known(self):
+        self._identity()
+        known = {row["sha"] for row in json.loads(self.viewer.read(MANIFEST))}
+        for previous in self.catalog():
+            known.update(row["sha"] for row in previous["rows"])
+        return known
+
+    def review(self, data, kind):
+        """Decode in memory only. No lock on the writer and no staging files."""
+        self._identity()
+        if kind not in ("thumb", "preview") or not 0 < len(data) <= MAX_IMAGE:
+            raise ValueError("Invalid review request")
+        sha = digest(data)
+        exists = sha in self.known()
+        _, images = render(data)
+        self._identity()
+        return dict(sha=sha, exists=exists, jpeg=base64.b64encode(images[kind]).decode())
+
     def read(self, batch, item, kind):
         if kind not in KINDS:
             raise ValueError("Unknown rendition")
@@ -198,9 +227,7 @@ class PhotoBatches:
         if not isinstance(label, str) or not label.strip() or len(label) > 120 or not label.isprintable():
             raise ValueError("Invalid import label")
         with self._writer():
-            known = {row["sha"] for row in json.loads(self.viewer.read(MANIFEST))}
-            for previous in self.catalog():
-                known.update(row["sha"] for row in previous["rows"])
+            known = self.known()
             ids = {sha[:12] for sha in known}
             batch = secrets.token_hex(16)
             box = cipher(self._identity(), batch)
@@ -217,12 +244,19 @@ class PhotoBatches:
                             if data is None:
                                 break
                             count += 1
+                            category, reviewed = "photos", None
+                            if isinstance(data, Selection):
+                                category, reviewed, data = data.category, data.reviewed_sha, data.data
+                                if category not in PHOTO_CATEGORIES or not isinstance(reviewed, str):
+                                    raise ValueError("Invalid selection")
                             if count > MAX_COUNT or not isinstance(data, bytes) or not 0 < len(data) <= MAX_IMAGE:
                                 raise ValueError("Invalid picture or import limit exceeded")
                             total += len(data)
                             if total > MAX_BATCH:
                                 raise ValueError("Batch too large")
                             sha = digest(data)
+                            if reviewed is not None and reviewed != sha:
+                                raise ValueError("Picture changed since review")
                             if sha in known:
                                 del data
                                 skipped += 1
@@ -235,7 +269,7 @@ class PhotoBatches:
                             for kind in KINDS:
                                 put(archive, box, f"{len(rows)}/{kind}", parts[kind])
                             rows.append(dict(id=sha[:12], sha=sha, size=len(data), mime=mime,
-                                             cat="photos", day="Undated", basis="Undated",
+                                             cat=category, day="Undated", basis="Undated",
                                              hashes={k: digest(parts[k]) for k in KINDS}))
                             ids.add(sha[:12])
                             known.add(sha)

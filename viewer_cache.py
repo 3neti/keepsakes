@@ -62,6 +62,7 @@ class Viewer:
             raise
 
     def close(self):
+        self.__dict__.pop("photo_review_key", None)
         self.box = None
         self.archive.close()
         self.search.close()

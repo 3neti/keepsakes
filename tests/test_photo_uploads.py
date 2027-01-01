@@ -1,5 +1,6 @@
 """Isolated photo import API tests and optional fixture for add_photos.cjs."""
 import base64
+import hashlib
 from pathlib import Path
 import secrets
 import tempfile
@@ -72,6 +73,42 @@ class UploadTests(unittest.IsolatedAsyncioTestCase):
         return await self.client.post("picture", headers={"x-photo-index": str(index),
             "content-type": "application/octet-stream"},
             content=nonce + self.box.encrypt(nonce, b"example", str(index).encode()))
+
+    async def test_review_is_read_only_and_checks_both_sources(self):
+        vault = self.settings.login.vault
+        frozen = hashlib.sha256(b"frozen").hexdigest()
+        vault.viewer.read = lambda _: ('[{"sha":"' + frozen + '"}]').encode()
+        response = await self.client.post("review-key")
+        box = AESGCM(base64.b64decode(response.json()["key"]))
+
+        async def review(data):
+            nonce = secrets.token_bytes(12)
+            return await self.client.post("thumb", content=nonce + box.encrypt(nonce, data, b"thumb"),
+                                          headers={"content-type": "application/octet-stream"})
+
+        self.assertTrue((await review(b"frozen")).json()["exists"])
+        result = (await review(b"example")).json()
+        self.assertFalse(result["exists"])
+        self.assertEqual(base64.b64decode(result["jpeg"]), b"thumb")
+        self.assertFalse(list(self.root.iterdir()))
+        await self.start()
+        await self.send()
+        await self.client.post("finish")
+        self.assertTrue((await review(b"example")).json()["exists"])
+        vault.keys = None
+        self.assertEqual((await review(b"example")).status_code, 423)
+
+    async def test_unreviewed_change_or_invalid_category_discards_entire_batch(self):
+        for bad in [b"0"*64 + b"/photos", hashlib.sha256(b"example").hexdigest().encode() + b"/unknown"]:
+            await self.start(2)
+            await self.send()
+            nonce = secrets.token_bytes(12)
+            payload = self.box.encrypt(nonce, bad + b"\\nexample", b"1/review-v1")
+            response = await self.client.post("picture", headers={"x-photo-index": "1",
+                "content-type": "application/octet-stream", "x-photo-format": "review-v1"},
+                content=nonce + payload)
+            self.assertEqual(response.status_code, 422)
+            self.assertFalse(list((self.root / "photo-increments").iterdir()))
 
     async def test_publish_only_on_finish_and_skip_retry(self):
         await self.start(2)

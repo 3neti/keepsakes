@@ -16,6 +16,12 @@
   };
   function reset() {
     files = [];
+    scanning = false;
+    ignored = 0;
+    dialog.classList.remove('reviewing');
+    start.textContent = 'Import photos';
+    $('[data-files]').disabled = $('[data-folder]').disabled = $('#pm-selection').inert = false;
+    filter.value = 'all';
     label.value = 'Photos · ' + new Date().toLocaleDateString();
     $('#pm-select').hidden = false;
     $('#pm-list').replaceChildren();
@@ -57,7 +63,9 @@
               group.append(preview);
               preview.scrollIntoView({block: 'nearest'});
             };
-            img.alt = 'Preview photo ' + (index + 1);
+            const category = Array.from(apply.options).find(o => o.value === batch.categories?.[index]);
+            img.alt = 'Preview photo ' + (index + 1) + ' · ' + (category?.textContent || 'Photograph');
+            link.title = img.alt;
             img.loading = 'lazy';
             img.src = root + 'thumb.jpg';
             link.append(img);
@@ -76,30 +84,129 @@
     }
   }
   open.onclick = () => { reset(); dialog.showModal(); receipts(); };
-  function display(skipped = 0) {
-    const bytes = files.reduce((sum, file) => sum + file.size, 0);
-    const list = $('#pm-list');
-    list.inert = false;
-    list.replaceChildren();
-    $('#pm-selection').hidden = !files.length;
-    for (const [i, file] of files.entries()) {
-      const li = document.createElement('li'), name = document.createElement('span');
-      name.textContent = file.name;
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.textContent = 'Remove';
-      remove.setAttribute('aria-label', 'Remove ' + file.name);
-      remove.onclick = () => { files.splice(i, 1); display(); };
-      li.append(name, remove);
-      list.append(li);
-    }
-    const large = bytes > 512 * MiB;
-    start.disabled = large || !files.length;
-    say(files.length + ' selected · ' + (bytes / MiB).toFixed(1) + ' MiB' +
-      (skipped ? ' · ' + skipped + ' unsupported, empty or oversized files skipped' : '') +
-      (large ? ' · Reduce the selection to 512 MiB.' : ''), large || !files.length);
+  const list = $('#pm-list'), filter = $('#pm-filter'), apply = $('#pm-apply');
+  const zoom = $('#pm-view');
+  let scanning = false, ignored = 0, zoomRun = 0;
+  function sizeText(bytes) {
+    if (bytes > 0 && bytes < MiB / 10) return Math.ceil(bytes / 1024) + ' KiB';
+    return (bytes / MiB).toFixed(1) + ' MiB';
   }
-
+  const selected = () => files.filter(item => item.chosen && !item.reason);
+  function suggest(name) {
+    const stem = name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[_().-]+/g, ' ');
+    if (/\b(signature|signatures|autograph|signed by)\b/.test(stem)) return 'signatures';
+    if (/\b(chat|conversation|imessage|messages|messenger|whatsapp chat)\b/.test(stem)) return 'chats';
+    if (/\b(screen ?shot|screen ?capture|snip)\b/.test(stem)) return 'screens';
+    if (/^(img|dsc|pxl|photo|image|camera)\s*\d/.test(stem) || /\.(heic|jpe?g)$/i.test(name)) return 'photos';
+    return 'review';
+  }
+  function update() {
+    const picked = selected(), bytes = picked.reduce((sum, item) => sum + item.file.size, 0);
+    const duplicates = files.filter(item => item.duplicate).length;
+    const invalid = files.filter(item => item.invalid).length;
+    const large = bytes > 512 * MiB;
+    let visible = 0;
+    for (const item of files) {
+      const show = {all:true, new:!item.reason, chosen:item.chosen, duplicate:item.duplicate,
+        review:!item.reason && item.cat === 'review', invalid:item.invalid};
+      item.card.hidden = !show[filter.value];
+      if (!item.card.hidden) visible++;
+      item.checkbox.checked = item.chosen;
+      item.menu.value = item.cat;
+    }
+    $('#pm-empty').hidden = visible > 0;
+    apply.disabled = $('#pm-none').disabled = !picked.length;
+    $('#pm-all').disabled = !files.some(item => !item.reason && !item.chosen);
+    start.disabled = scanning || large || !picked.length;
+    start.textContent = picked.length ? 'Import ' + picked.length : 'Import photos';
+    say(picked.length + ' selected · ' + sizeText(bytes) + ' · ' +
+      duplicates + (duplicates === 1 ? ' duplicate' : ' duplicates') +
+      (invalid ? ' · ' + invalid + ' unreadable' : '') +
+      (ignored ? ' · ' + ignored + ' unsupported, empty or oversized files skipped' : '') +
+      (large ? ' · Reduce the selection to 512 MiB.' : ''), large);
+  }
+  function display() {
+    list.replaceChildren();
+    list.inert = false;
+    dialog.classList.toggle('reviewing', !!files.length);
+    $('#pm-selection').hidden = !files.length;
+    for (const item of files) {
+      const node = $('#pm-card').content.firstElementChild.cloneNode(true);
+      const {file, reason} = item;
+      const checkbox = node.querySelector('input'), menu = node.querySelector('select');
+      Object.assign(item, {card:node, checkbox, menu});
+      node.classList.toggle('locked', !!reason);
+      node.querySelector('span').textContent = file.name;
+      node.querySelector('span').title = file.name;
+      node.querySelector('.pm-badge').textContent = reason || 'New';
+      checkbox.disabled = !!reason;
+      checkbox.onchange = () => { item.chosen = checkbox.checked; update(); };
+      menu.setAttribute('aria-label', 'Category for ' + file.name);
+      for (const option of Array.from(apply.options).slice(1)) menu.add(option.cloneNode(true));
+      menu.disabled = !!reason;
+      menu.hidden = !!reason;
+      menu.onchange = () => { item.cat = menu.value; update(); };
+      const button = node.querySelector('.pm-zoom');
+      button.setAttribute('aria-label', 'Enlarge ' + file.name);
+      if (item.thumb) {
+        node.querySelector('img').src = item.thumb;
+        button.onclick = () => enlarge(item);
+      } else {
+        button.disabled = true;
+        button.textContent = 'No preview';
+      }
+      list.append(node);
+    }
+    update();
+  }
+  filter.onchange = update;
+  $('#pm-all').onclick = () => { for (const item of files) item.chosen = !item.reason; update(); };
+  $('#pm-none').onclick = () => { for (const item of files) item.chosen = false; update(); };
+  apply.onchange = () => {
+    if (apply.value) for (const item of selected()) item.cat = apply.value;
+    apply.value = '';
+    update();
+  };
+  async function reviewKey() {
+    const result = await send('review-key');
+    return crypto.subtle.importKey('raw', Uint8Array.from(atob(result.key), c => c.charCodeAt(0)),
+      'AES-GCM', false, ['encrypt']);
+  }
+  async function reviewImage(key, bytes, action) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const cipher = await crypto.subtle.encrypt({
+      name:'AES-GCM', iv, additionalData:new TextEncoder().encode(action)
+    }, key, bytes);
+    const response = await fetch('/photo-import/' + action, {
+      method:'POST', cache:'no-store', redirect:'error', credentials:'same-origin',
+      headers:{'Content-Type':'application/octet-stream'}, body:new Blob([iv,cipher])
+    });
+    if (!response.ok) throw new Error(String(response.status));
+    return response.json();
+  }
+  zoom.querySelector('button').onclick = () => zoom.close();
+  zoom.onclose = () => {
+    zoomRun++;
+    zoom.querySelector('img').removeAttribute('src');
+    zoom.querySelector('span').textContent = '';
+  };
+  async function enlarge(item) {
+    const run = ++zoomRun;
+    const caption = zoom.querySelector('span'), image = zoom.querySelector('img');
+    image.src = item.thumb;
+    caption.textContent = item.file.name;
+    zoom.showModal();
+    try {
+      const key = await reviewKey();
+      if (run !== zoomRun) return;
+      const result = await reviewImage(key, await item.file.arrayBuffer(), 'preview');
+      if (run !== zoomRun) return;
+      if (result.sha !== item.sha) throw new Error('changed');
+      image.src = 'data:image/jpeg;base64,' + result.jpeg;
+    } catch {
+      if (run === zoomRun) caption.textContent = 'Full preview unavailable. Check the file and library lock.';
+    }
+  }
   async function* walk(entry, run) {
     if (run !== generation) return;
     if (entry.isFile) yield await new Promise((ok, fail) => entry.file(ok, fail));
@@ -113,11 +220,14 @@
     }
   }
   async function select(source) {
-    if (busy) return;
+    if (busy || scanning) return;
+    scanning = true;
     const run = ++generation, next = [];
-    $('#pm-list').inert = true;
-    let skipped = 0;
-    start.disabled = true;
+    dialog.scrollTop = 0;
+    list.inert = true;
+    let skipped = 0, failure = '';
+    $('#pm-selection').inert = true;
+    $('[data-files]').disabled = $('[data-folder]').disabled = start.disabled = true;
     say('Reading selection…');
     try {
       for await (const f of source) {
@@ -130,13 +240,63 @@
         next.push(f);
       }
       if (run !== generation) return;
-      files.push(...next);
-      display(skipped);
-    } catch (e) {
+      const seen = new Map(files.filter(item => item.sha).map(item => [item.sha, item]));
+      const pending = [];
+      const key = await reviewKey();
       if (run !== generation) return;
-      display();
-      say(e instanceof RangeError ? 'Choose at most 500 pictures at a time.' :
-        'Could not read the selection. Try Choose files or Choose folder.', true);
+      progress.hidden = !next.length;
+      progress.max = next.length || 1;
+      progress.value = 0;
+      for (const [index, file] of next.entries()) {
+        if (run !== generation) return;
+        say('Checking ' + (index + 1) + ' of ' + next.length + ' · ' + file.name);
+        const item = {file, cat:suggest(file.name), chosen:false};
+        try {
+          const bytes = await file.arrayBuffer();
+          if (run !== generation) return;
+          const hash = await crypto.subtle.digest('SHA-256', bytes);
+          item.sha = Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2,'0')).join('');
+          const prior = seen.get(item.sha);
+          if (prior) {
+            item.thumb = prior.thumb;
+            item.reason = prior.exists ? 'Already in library' : 'Repeated in selection';
+            item.duplicate = true;
+          } else {
+            const result = await reviewImage(key, bytes, 'thumb');
+            if (result.sha !== item.sha) throw new Error('changed');
+            item.thumb = 'data:image/jpeg;base64,' + result.jpeg;
+            item.exists = result.exists;
+            if (result.exists) {
+              item.reason = 'Already in library';
+              item.duplicate = true;
+            } else item.chosen = true;
+            seen.set(item.sha, item);
+          }
+        } catch (e) {
+          if (e.message !== '422' && e.name !== 'NotReadableError') throw e;
+          item.invalid = true;
+          item.reason = 'Unreadable picture';
+          delete item.sha;
+        }
+        if (run !== generation) return;
+        pending.push(item);
+        progress.value = index + 1;
+      }
+      files.push(...pending);
+      ignored += skipped;
+      filter.value = 'all';
+    } catch (e) {
+      failure = e instanceof RangeError ? 'Choose at most 500 pictures at a time.' :
+        ['401','423'].includes(e.message) ? 'Unlock your library and try again.' :
+        'Could not verify these pictures. Check the selection and try again.';
+    } finally {
+      if (run === generation) {
+        scanning = false;
+        progress.hidden = true;
+        $('[data-files]').disabled = $('[data-folder]').disabled = $('#pm-selection').inert = false;
+        display();
+        if (failure) say(failure, true);
+      }
     }
   }
   for (const kind of ['files', 'folder']) {
@@ -170,7 +330,10 @@
   async function send(action, body, index) {
     const headers = {'Content-Type': index === undefined ? 'application/json' : 'application/octet-stream'};
     if (job) headers['X-Photo-Upload'] = job.token;
-    if (index !== undefined) headers['X-Photo-Index'] = String(index);
+    if (index !== undefined) {
+      headers['X-Photo-Index'] = String(index);
+      headers['X-Photo-Format'] = 'review-v1';
+    }
     const response = await fetch('/photo-import/' + action, {
       method: 'POST', headers, body, cache: 'no-store', redirect: 'error', credentials: 'same-origin'
     });
@@ -199,7 +362,8 @@
     }
   });
   start.onclick = async () => {
-    if (busy || !files.length) return;
+    const picked = selected();
+    if (busy || scanning || !picked.length || start.disabled) return;
     if (!label.value.trim()) { say('Enter a batch name.', true); label.focus(); return; }
     const run = ++generation;
     busy = true;
@@ -207,21 +371,21 @@
     let activeFile = '';
     start.disabled = $('#pm-select').hidden = true;
     progress.hidden = false;
-    progress.max = files.length;
+    progress.max = picked.length;
     progress.value = 0;
     say('Starting private import…');
     try {
-      job = await send('start', JSON.stringify({count: files.length, label: label.value.trim()}));
+      job = await send('start', JSON.stringify({count: picked.length, label: label.value.trim()}));
       const key = await crypto.subtle.importKey('raw', Uint8Array.from(atob(job.key), c => c.charCodeAt(0)),
         'AES-GCM', false, ['encrypt']);
-      for (const [i, file] of files.entries()) {
+      for (const [i, {file, cat, sha}] of picked.entries()) {
         if (run !== generation) throw new Error('cancel');
         activeFile = file.name;
-        say('Processing ' + (i + 1) + ' of ' + files.length + ' · ' + file.name);
+        say('Processing ' + (i + 1) + ' of ' + picked.length + ' · ' + file.name);
         const iv = crypto.getRandomValues(new Uint8Array(12));
         const encrypted = await crypto.subtle.encrypt({
-          name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(String(i))
-        }, key, await file.arrayBuffer());
+          name: 'AES-GCM', iv, additionalData: new TextEncoder().encode(i + '/review-v1')
+        }, key, await new Blob([sha + '/' + cat + '\n', file]).arrayBuffer());
         if (run !== generation) throw new Error('cancel');
         const result = await send('picture', new Blob([iv, encrypted]), i);
         progress.value = result.processed;
@@ -250,7 +414,7 @@
       } else if (['401','423'].includes(e.message)) say('Unlock your library and try again.', true);
       else if (e.message === '409') say('Another import is active or this one expired. Try again in two minutes.', true);
       else if (e.message === '422' && activeFile) say('Could not import ' + activeFile +
-        '. Remove it and retry. Nothing was saved.', true);
+        '. Deselect it and retry. Nothing was saved.', true);
       else say('Import stopped. Check the picture files and try again. No batch was saved.', true);
     } finally {
       job = null;

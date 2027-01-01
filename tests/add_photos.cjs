@@ -40,6 +40,13 @@ const {once} = require('node:events');
     await open();
     await choose('files', [a,b].map((buffer,i)=>({name:i+'.png',mimeType:'image/png',buffer})));
     await status('2 selected');
+    assert.equal(await page.locator('#pm-list .pm-card').count(), 2);
+    await page.locator('.pm-zoom').first().click();
+    await page.waitForFunction(() => document.querySelector('#pm-view img').naturalWidth > 0);
+    await page.click('#pm-view button');
+    await page.click('#pm-none');
+    assert(await page.isDisabled('#pm-start'));
+    await page.click('#pm-all');
     await page.click('#pm-start');
     await status('Processing');
     await page.click('#pm-cancel');
@@ -51,6 +58,23 @@ const {once} = require('node:events');
     await choose('folder', dir);
     await status('2 selected');
     await status('1 unsupported');
+    await choose('files', [
+      {name:'copy.png',mimeType:'image/png',buffer:a},
+      {name:'invalid.png',mimeType:'image/png',buffer:Buffer.from('invalid')},
+      {name:'Screenshot 123.png',mimeType:'image/png',buffer:await png('red')}
+    ]);
+    await status('3 selected');
+    await status('1 unreadable');
+    await page.selectOption('#pm-filter', 'duplicate');
+    assert.equal(await page.locator('#pm-list li:visible').count(), 1);
+    assert(await page.locator('#pm-list li:visible input').isDisabled());
+    await page.selectOption('#pm-filter', 'new');
+    const screenshot = page.locator('#pm-list li').filter({hasText:'Screenshot 123.png'});
+    assert.equal(await screenshot.locator('select').inputValue(), 'screens');
+    await screenshot.locator('input').uncheck();
+    await status('2 selected');
+    await page.selectOption('#pm-apply','chats');
+    await page.locator('#pm-list li:visible select').first().selectOption('signatures');
     await page.click('#pm-start');
     await status('2 imported');
     await page.click('#pm-cancel');
@@ -59,6 +83,8 @@ const {once} = require('node:events');
     await page.click('#pm-receipts summary');
     await page.waitForFunction(() => [...document.querySelectorAll('#pm-receipts img')]
       .filter(img => img.naturalWidth > 0).length === 2);
+    assert.equal(await page.locator('#pm-receipts button[title*="Signature"]').count(), 1);
+    assert.equal(await page.locator('#pm-receipts button[title*="Conversation"]').count(), 1);
     await page.locator('#pm-receipts button').first().click();
     await page.waitForFunction(() => document.querySelector('.pm-large')?.naturalWidth > 0);
     await page.click('#pm-receipts summary');
@@ -69,10 +95,14 @@ const {once} = require('node:events');
       return dt;
     },Array.from(a));
     await page.dispatchEvent('#pm-drop','drop',{dataTransfer:transfer});
-    await status('1 selected');
+    await status('1 duplicate');
+    assert(await page.isDisabled('#pm-start'));
+    assert.equal(await page.locator('.pm-badge').innerText(),'Already in library');
     assert(await page.locator('#pm-add').evaluate(d => d.scrollWidth <= d.clientWidth));
-    await page.click('#pm-start');
-    await status('1 exact duplicates skipped');
+    await choose('files', [{name:'Screenshot 123.png',mimeType:'image/png',buffer:await png('red')}]);
+    await status('1 selected');
+    assert.equal(await page.locator('#pm-list input:checked').count(),1);
+    await page.click('#pm-cancel');
     assert.deepEqual(errors, []);
     console.log('Files, cancellation, nested folder, encrypted commit, drag/drop, mobile and duplicate retry passed.');
   } finally {
