@@ -108,7 +108,10 @@ class Collection:
             if file.suffix != ".html":
                 if isinstance(file, Path):
                     return FileResponse(file)
-                data = file.read_bytes()
+                try:
+                    data = file.read_bytes()
+                except Exception:
+                    return Response(status_code=503, headers={"Cache-Control": "private, no-store"})
                 mime = mimetypes.guess_type(file.name)[0] or "application/octet-stream"
             else:
                 data = decorate(file.read_bytes())
@@ -119,7 +122,7 @@ class Collection:
             except Exception:
                 return Response(status_code=503)
         size = len(data)
-        headers = {"Accept-Ranges": "bytes"}
+        headers = {"Accept-Ranges": "bytes", "Cache-Control": "private, no-store"}
         status = 200
         if value := request.headers.get("range"):
             match = re.fullmatch(r"bytes=([0-9]{0,16})-([0-9]{0,16})", value)

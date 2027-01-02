@@ -59,7 +59,7 @@ def detail(row, siblings, pos):
             f'<div class="detail"><a href="../../previews/{ref}.jpg">'
             f'<img alt="{title}" src="../../previews/{ref}.jpg"></a></div>'
             f'<p>Imported {row["imported"]} · Capture date unknown</p>'
-            '<p>Stored in an encrypted local batch. Keep the source until backup is verified.</p>'
+            '<p>Encrypted import. Keep the source until recovery is verified in Add Photos.</p>'
             '<p><a href="../../photos/?recent=1">Recently Added</a></p>')
 
 

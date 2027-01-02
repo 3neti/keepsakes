@@ -25,6 +25,8 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+BUCKET = "537-private-keepsakes"
+PREFIX = "photo-memories/increments/v1/"
 PHOTO_KEY = "photo-memories/media-library/paths.json"
 MANIFEST = "photo-memories/inventory/manifest.json"
 MAX_IMAGE = 32 * 1024 * 1024
@@ -42,6 +44,11 @@ class Selection:
     data: bytes
     category: str
     reviewed_sha: str
+
+
+def stamp(path):
+    stat = path.stat()
+    return [stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
 
 
 def digest(data):
@@ -162,11 +169,21 @@ class PhotoBatches:
         """Only encrypted, published batches participate in the read model."""
         self._identity()
         private(self.root)
-        if not os.path.lexists(self.folder):
-            return []
-        private(self.folder)
-        batches = [inspect_batch(p, self._identity(), p.stem)
-                   for p in self.folder.iterdir() if p.suffix == ".kphoto"]
+        from photo_reader import load
+        batches = []
+        indexed = set()
+        folder = self.root / "photo-index"
+        if os.path.lexists(folder):
+            private(folder)
+            for path in folder.glob("*.kindex"):
+                record = load(path, cipher(self._identity(), path.stem))
+                batches.append(record["catalog"])
+                indexed.add(path.stem)
+        if os.path.lexists(self.folder):
+            private(self.folder)
+            batches.extend(inspect_batch(p, self._identity(), p.stem)
+                           for p in self.folder.iterdir()
+                           if p.suffix == ".kphoto" and p.stem not in indexed)
         self._identity()
         return sorted(batches, key=lambda b: b["added"])
 
@@ -193,8 +210,18 @@ class PhotoBatches:
             raise ValueError("Unknown rendition")
         box = cipher(self._identity(), batch)
         private(self.root)
-        private(self.folder)
         path = self.folder / (batch + ".kphoto")
+        compact = self.root / "photo-index" / (batch + ".kindex")
+        if os.path.lexists(compact):
+            from photo_reader import read
+            private(compact.parent)
+            try:
+                return read(self, compact, item, kind)
+            except ConnectionError:
+                self._identity()
+                if not path.exists():
+                    raise
+        private(self.folder)
         index = inspect_batch(path, self._identity(), batch)
         for number, row in enumerate(index["rows"]):
             if row["id"] == item:

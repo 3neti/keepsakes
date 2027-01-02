@@ -8,17 +8,10 @@ from pathlib import Path
 import re
 import tempfile
 
-from photo_batches import inspect_batch, private
+from photo_batches import BUCKET, PREFIX, inspect_batch, private, stamp
+from photo_reader import build
 from saved_backup import digest
 from saved_sync import spaces
-
-PREFIX = "photo-memories/increments/v1/"
-
-
-def stamp(path):
-    stat = path.stat()
-    return [stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns]
-
 
 def status(root, batch):
     """A receipt describes the last successful check of this immutable local file."""
@@ -86,6 +79,11 @@ def sync(root, identity, client, bucket):
                 continue
             previous = status(root, path.stem)
             if previous.get("state") == "verified" and previous.get("bucket") == bucket:
+                if bucket == BUCKET and not (root / "photo-index" / (path.stem + ".kindex")).exists():
+                    try:
+                        build(path, identity, previous)
+                    except Exception:
+                        failed += 1
                 continue
             try:
                 private(path)
@@ -107,6 +105,11 @@ def sync(root, identity, client, bucket):
                 out.flush()
                 os.fsync(out.fileno())
             os.replace(out.name, state / (path.stem + ".json"))
+            if bucket == BUCKET and info["state"] == "verified":
+                try:
+                    build(path, identity, info)
+                except Exception:
+                    failed += 1
     return verified, failed
 
 

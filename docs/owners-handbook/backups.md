@@ -36,3 +36,11 @@ Open **Photo Memories → Add Photos → Refresh status**. Keep the source files
 Each verified timestamp records one successful download, SHA-256 comparison and decryption check of every original, preview and thumbnail. It does not guarantee continued remote availability. Unchanged verified batches skip upload. If a retry persists, check the desktop agent, network, free space, local key and Spaces permissions. Never overwrite a conflicting object.
 
 For recovery, download the private objects under `photo-memories/increments/v1/` to a separate owner-only directory. Preserve each opaque filename including the `.kphoto` extension. Use the matching Photo Memories identity and restrict file access to the owner. Compare SHA-256 with any surviving receipts in `~/InstanceKeepsakes/photo-sync/`. Verify each file with `photo_batches.inspect_batch(path, identity, path.stem, verify=True)` before placing it in an isolated restored library's `photo-increments/` directory. Unlock the restored library and check Recently Added. The original viewer and historical archive require separate recovery.
+
+## Private on-demand viewing
+
+After a verified upload, the Mac backup agent creates an encrypted catalog and thumbnails in `~/InstanceKeepsakes/photo-index/`. New imports use the local batch until this index is ready. Galleries and search can then work offline. Opening a preview fetches its encrypted byte range through the desktop service with the existing read-only Spaces key. Original files may contain GPS and remain outside the browser routes.
+
+The service checks the requested range, authenticates the encrypted image and compares its SHA-256 with the encrypted catalog. It rechecks cached content on every read. The encrypted cache at `~/InstanceKeepsakes/photo-range-cache/` keeps up to 64 MiB of recently used image payloads. The limit excludes the catalogs, thumbnails, retained archives and the older historical media cache.
+
+If Spaces is unreachable, the service can use the retained batch. A failed integrity check blocks the affected image. Keep the full archives and recovery keys. The compact index and cache alone cannot recover the originals.

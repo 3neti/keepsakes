@@ -123,7 +123,7 @@ class LibraryLock:
                 from photo_batches import PhotoBatches
                 from photo_projection import refresh
                 root = self.cache.parent.parent.parent
-                if os.path.lexists(root / 'photo-increments'):
+                if any(os.path.lexists(root / name) for name in ('photo-increments', 'photo-index')):
                     try:
                         store = PhotoBatches(root, self, session)
                         await asyncio.to_thread(refresh, store)
