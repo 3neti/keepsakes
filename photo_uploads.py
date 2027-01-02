@@ -124,7 +124,11 @@ class PhotoUploads:
         if action == "receipts":
             try:
                 def history():
-                    return [(b, backup_status(store.root, b["id"])) for b in store.catalog()]
+                    batches = store.catalog()
+                    identity = store._identity()
+                    result = [(b, backup_status(store.root, b["id"], identity=identity)) for b in batches]
+                    store._identity()
+                    return result
                 batches = await run_in_threadpool(history)
                 return JSONResponse([dict(batch=b["id"], label=b["label"], added=b["day"],
                                           backup=info.get("state", "pending"), verified=info.get("verified"),

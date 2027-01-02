@@ -8,13 +8,14 @@ from pathlib import Path
 import re
 import tempfile
 
-from photo_batches import BUCKET, PREFIX, inspect_batch, private, stamp
-from photo_reader import build
+from photo_batches import BUCKET, PREFIX, cipher, inspect_batch, private, stamp
+from photo_reader import build, load
 from saved_backup import digest
 from saved_sync import spaces
 
-def status(root, batch):
-    """A receipt describes the last successful check of this immutable local file."""
+
+def status(root, batch, *, identity=None):
+    """Match the last recovery check to the local archive or its authenticated index."""
     try:
         if not re.fullmatch("[0-9a-f]{32}", batch):
             return {}
@@ -23,10 +24,19 @@ def status(root, batch):
         private(receipt.parent)
         private(receipt)
         info = json.loads(receipt.read_text())
+        if identity is not None and not os.path.lexists(path):
+            compact = root / "photo-index" / (batch + ".kindex")
+            private(compact.parent)
+            record = load(compact, cipher(identity, batch))
+            if (info["state"] == "verified" and info["bucket"] == BUCKET
+                    and info["key"] == PREFIX + path.name and info.get("verified")
+                    and info["sha256"] == record["sha256"] and info["file"][1] == record["size"]):
+                return info
+            return {}
         if (info["file"] == stamp(path) and info["key"] == PREFIX + path.name
                 and info["state"] in ("verified", "retry")):
             return info
-    except (OSError, ValueError, TypeError, KeyError):
+    except (OSError, ValueError, TypeError, KeyError, IndexError):
         pass
     return {}
 

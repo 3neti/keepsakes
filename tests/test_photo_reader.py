@@ -66,6 +66,25 @@ class ReaderTests(unittest.TestCase):
             self.assertNotIn(self.original, path.read_bytes())
             self.assertFalse(path.stat().st_mode & 0o077)
 
+    def test_verified_receipt_without_archive_requires_matching_authenticated_index(self):
+        import json
+        def receipt():
+            return photo_sync.status(self.root, self.batch, identity=self.key)
+
+        before = receipt()
+        self.assertEqual(before["state"], "verified")
+        self.archive.rename(self.root / "retained")
+        self.assertEqual(receipt(), before)
+        self.assertFalse(photo_sync.status(self.root, self.batch))
+        path = self.root / "photo-sync" / (self.batch + ".json")
+        for change in (dict(bucket="other"), dict(sha256="0"*64), dict(state="retry"),
+                       dict(key="wrong"), dict(file=[0, 1])):
+            path.write_text(json.dumps({**before, **change}))
+            self.assertFalse(receipt())
+        path.write_text(json.dumps(before))
+        self.index.rename(self.root / "unavailable")
+        self.assertFalse(receipt())
+
     def test_corrupt_cache_repair_and_eviction(self):
         with patch.object(reader, "LIMIT", len(self.original)+28):
             self.read()
