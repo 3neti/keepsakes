@@ -172,6 +172,11 @@ class PhotoBatches:
         from photo_reader import load
         batches = []
         indexed = set()
+        # A verified archive may move after its index is published. Snapshot archives first.
+        archives = []
+        if os.path.lexists(self.folder):
+            private(self.folder)
+            archives = list(self.folder.glob("*.kphoto"))
         folder = self.root / "photo-index"
         if os.path.lexists(folder):
             private(folder)
@@ -179,11 +184,15 @@ class PhotoBatches:
                 record = load(path, cipher(self._identity(), path.stem))
                 batches.append(record["catalog"])
                 indexed.add(path.stem)
-        if os.path.lexists(self.folder):
-            private(self.folder)
-            batches.extend(inspect_batch(p, self._identity(), p.stem)
-                           for p in self.folder.iterdir()
-                           if p.suffix == ".kphoto" and p.stem not in indexed)
+        for path in archives:
+            if path.stem in indexed:
+                continue
+            try:
+                batches.append(inspect_batch(path, self._identity(), path.stem))
+            except FileNotFoundError:
+                private(folder)
+                compact = folder / (path.stem + ".kindex")
+                batches.append(load(compact, cipher(self._identity(), path.stem))["catalog"])
         self._identity()
         return sorted(batches, key=lambda b: b["added"])
 

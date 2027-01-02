@@ -53,6 +53,7 @@
           ? 'Recovery verified · ' + new Date(batch.verified).toLocaleString()
           : batch.backup === 'retry' ? 'Backup failed · retry pending' : 'Backup pending';
         summary.textContent += ' · ' + state;
+        if (batch.quarantined) summary.textContent += ' · Local archive quarantined';
         group.append(summary);
         group.ontoggle = () => {
           if (!group.open || group.querySelector('div')) return;

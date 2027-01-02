@@ -12,6 +12,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.requests import ClientDisconnect
 
 from photo_sync import status as backup_status
+from photo_cleanup import QUARANTINE
 from photo_batches import MAX_COUNT, MAX_IMAGE, PhotoBatches, Selection
 
 
@@ -132,6 +133,7 @@ class PhotoUploads:
                 batches = await run_in_threadpool(history)
                 return JSONResponse([dict(batch=b["id"], label=b["label"], added=b["day"],
                                           backup=info.get("state", "pending"), verified=info.get("verified"),
+                                          quarantined=(store.root / QUARANTINE / (b["id"] + ".kphoto")).is_file(),
                                           items=[r["id"] for r in b["rows"]],
                                           categories=[r["cat"] for r in b["rows"]])
                                      for b, info in reversed(batches)], headers={"Cache-Control": "private, no-store"})

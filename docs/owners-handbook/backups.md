@@ -43,4 +43,15 @@ After a verified upload, the Mac backup agent creates an encrypted catalog and t
 
 The service checks the requested range, authenticates the encrypted image and compares its SHA-256 with the encrypted catalog. It rechecks cached content on every read. The encrypted cache at `~/InstanceKeepsakes/photo-range-cache/` keeps up to 64 MiB of recently used image payloads. The limit excludes the catalogs, thumbnails, retained archives and the older historical media cache.
 
-If Spaces is unreachable, the service can use the retained batch. A failed integrity check blocks the affected image. Keep the full archives and recovery keys. The compact index and cache alone cannot recover the originals.
+If Spaces is unreachable, the service can use a batch still in the active import folder. A failed integrity check blocks the affected image. Keep the full archives and recovery keys. The compact index and cache alone cannot recover the originals.
+
+
+## Automatic local quarantine
+
+On the Mac, the backup worker checks for an owner-only file at `~/InstanceKeepsakes/photo-sync/cleanup.conf`. Its single line is the activation time in ISO 8601 with a time zone. Only imports made after activation qualify. Rename it to `cleanup.conf.disabled` to pause future moves without stopping backups.
+
+After upload verification, the worker independently downloads the encrypted batch using the reader. It checks the checksum, every recovered image, local encrypted thumbnails, catalog, byte ranges and a live preview request. This adds one full download and a small preview request per successful cleanup. Failures leave the batch active for retry.
+
+Open **Add Photos → Refresh status**. **Local archive quarantined** means the encrypted batch moved to `~/InstanceKeepsakes/photo-quarantine/` with a checksum record. Quarantine still occupies disk space. Permanent removal requires a separate decision. The index, receipt and bounded cache stay active. Uncached images now require internet access.
+
+To restore local fallback, pause cleanup, wait for the worker to finish, then move the matching encrypted batch back to `photo-increments/` under its original name without overwriting anything. Keep the index and receipt in place. The backup agent will recheck the restored file.

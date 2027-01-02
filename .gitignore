@@ -182,3 +182,6 @@
 
 !/photo_reader.py
 !/tests/test_photo_reader.py
+
+!/photo_cleanup.py
+!/tests/test_photo_cleanup.py

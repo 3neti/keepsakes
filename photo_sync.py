@@ -53,6 +53,12 @@ def transfer(path, identity, client, bucket, scratch):
     except Exception as error:
         if getattr(error, "response", {}).get("ResponseMetadata", {}).get("HTTPStatusCode") != 412:
             raise
+    verify_download(path, identity, client, bucket, scratch, size, sha)
+    return sha
+
+
+def verify_download(path, identity, client, bucket, scratch, size, sha, check=None):
+    location = dict(Bucket=bucket, Key=PREFIX + path.name)
     with tempfile.TemporaryDirectory(dir=scratch) as folder:
         copy = Path(folder) / path.name
         stream = client.get_object(**location)["Body"]
@@ -69,8 +75,9 @@ def transfer(path, identity, client, bucket, scratch):
             stream.close()
         if remaining or digest(copy) != sha:
             raise ValueError("Remote ciphertext mismatch")
-        inspect_batch(copy, identity, copy.stem, verify=True)
-    return sha
+        catalog = inspect_batch(copy, identity, copy.stem, verify=True)
+        if check:
+            check(copy, catalog)
 
 
 def sync(root, identity, client, bucket):
@@ -120,6 +127,12 @@ def sync(root, identity, client, bucket):
                     build(path, identity, info)
                 except Exception:
                     failed += 1
+        if bucket == BUCKET:
+            from photo_cleanup import run
+            moved, deferred = run(root, identity, status, verify_download)
+            if moved:
+                print("Verified archives quarantined", moved, flush=True)
+            failed += deferred
     return verified, failed
 
 
